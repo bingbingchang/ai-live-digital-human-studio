@@ -1,0 +1,1088 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>木星环75 · 4基态活人感 AI 直播间 + P0 导演直拍台</title>
+<style>
+  :root {
+    --bg: #0b0d13;
+    --panel: #131722;
+    --card: #1a2030;
+    --card-hi: #232b40;
+    --border: rgba(255,255,255,0.09);
+    --text: #f4f6fb;
+    --muted: #98a2b3;
+    --gold: #f5c364;
+    --amber: #d97742;
+    --green: #32d583;
+    --blue: #7ab6ff;
+    --pink: #ff4d7d;
+    --purple: #c084fc;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    background: radial-gradient(circle at 12% 0%, #1d1e2b, #090b10 64%);
+    color: var(--text); min-height: 100vh; display: flex; flex-direction: column;
+  }
+  header {
+    padding: 9px 16px; border-bottom: 1px solid var(--border);
+    background: rgba(11,13,19,0.94); backdrop-filter: blur(12px);
+    display: flex; flex-direction: column; gap: 8px;
+    position: sticky; top: 0; z-index: 40;
+  }
+  .hdr-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 14.5px; flex-wrap: wrap; }
+  .pill {
+    font-size: 11px; padding: 3px 10px; border-radius: 999px;
+    border: 1px solid var(--border); background: rgba(255,255,255,0.05); color: #dbe3f0;
+  }
+  .pill.green { background: rgba(50,213,131,0.16); color: #86efac; border-color: rgba(50,213,131,0.42); }
+  .pill.gold { background: rgba(245,195,100,0.15); color: #fde68a; border-color: rgba(245,195,100,0.42); }
+  .pill.busy { background: rgba(245,195,100,0.22); color: #fde68a; border-color: var(--gold); animation: pulse 1.2s infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.55; } }
+
+  .ctrl-bar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  select.sel {
+    background: var(--card); color: var(--text); border: 1px solid rgba(255,255,255,0.15);
+    padding: 6px 9px; border-radius: 9px; font-size: 12px; font-weight: 600; outline: none; cursor: pointer;
+  }
+  select.sel:focus { border-color: var(--gold); }
+  button.btn, a.btn {
+    background: var(--card); color: var(--text); border: 1px solid var(--border);
+    padding: 6px 11px; border-radius: 9px; font-size: 12px; font-weight: 600; cursor: pointer;
+    transition: 0.14s; white-space: nowrap; flex-shrink: 0; text-decoration: none;
+    display: inline-flex; align-items: center; gap: 4px;
+  }
+  button.btn:hover, a.btn:hover { background: var(--card-hi); border-color: rgba(255,255,255,0.25); color: #fff; }
+  button.btn.active { background: rgba(50,213,131,0.18); border-color: var(--green); color: #86efac; }
+  button.btn.vip-on { background: rgba(245,195,100,0.22); border-color: var(--gold); color: #fde68a; box-shadow: 0 0 12px rgba(245,195,100,0.28); }
+  button.btn.primary { background: linear-gradient(135deg, #ff3b6b, #ff6b4a); color: #fff; border-color: transparent; }
+  button.btn.gold { background: linear-gradient(135deg, #f5c364, #d97742); color: #1b1105; border-color: transparent; font-weight: 800; }
+  label.chk-pill {
+    display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600;
+    padding: 5px 10px; border-radius: 9px; background: var(--card); border: 1px solid var(--border); cursor: pointer;
+  }
+
+  main {
+    flex: 1; display: grid; grid-template-columns: 444px 1fr; gap: 16px;
+    padding: 14px 18px 28px; max-width: 1580px; width: 100%; margin: 0 auto;
+  }
+  @media (max-width: 1020px) { main { grid-template-columns: 1fr; } }
+
+  /* LEFT: ZERO-FLASH LIVE STAGE + DANMAKU */
+  .stage-col { display: flex; flex-direction: column; align-items: center; gap: 9px; }
+  .phone-stage {
+    position: relative; width: 100%; max-width: 432px; aspect-ratio: 3 / 4;
+    border-radius: 24px; overflow: hidden; background: #161412;
+    box-shadow: 0 26px 64px rgba(0,0,0,0.62), 0 0 0 1px rgba(255,255,255,0.13);
+  }
+  .phone-stage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; will-change: opacity; }
+  .hud-top {
+    position: absolute; top: 12px; left: 12px; right: 12px; z-index: 15;
+    display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none;
+  }
+  .host-pill {
+    display: flex; align-items: center; gap: 8px; padding: 4px 12px 4px 4px;
+    border-radius: 999px; background: rgba(14,14,18,0.64); backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.16);
+  }
+  .host-avatar { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; object-position: 50% 18%; border: 2px solid var(--gold); }
+  .host-name { font-size: 12.5px; font-weight: 700; }
+  .host-sub { font-size: 10.5px; color: #fde68a; }
+  .top-right { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+  .viewer-pill {
+    padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    background: rgba(14,14,18,0.64); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.15);
+    display: flex; align-items: center; gap: 5px;
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--pink); box-shadow: 0 0 8px var(--pink); }
+  .clip-pill {
+    padding: 3px 9px; border-radius: 999px; font-size: 10.5px; font-family: ui-monospace, monospace;
+    background: rgba(14,14,18,0.66); color: #e2e8f0; border: 1px solid rgba(255,255,255,0.14);
+  }
+  .order-toast {
+    position: absolute; top: 72px; left: 12px; z-index: 18;
+    padding: 6px 12px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
+    background: linear-gradient(135deg, rgba(255,59,107,0.92), rgba(255,115,64,0.92)); color: #fff;
+    transform: translateX(-125%); transition: transform 0.32s cubic-bezier(.22,1,.36,1);
+  }
+  .order-toast.show { transform: translateX(0); }
+
+  .sound-prompt {
+    position: absolute; inset: 0; z-index: 25; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 9px;
+    background: rgba(10,12,18,0.36); backdrop-filter: blur(2px); cursor: pointer;
+  }
+  .sound-prompt.hidden { display: none; }
+  .sound-prompt-btn {
+    padding: 12px 22px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.3);
+    background: linear-gradient(135deg, #f5c364, #d97742); color: #1b1105; font-size: 14px; font-weight: 800;
+  }
+  .sound-prompt-sub { font-size: 12px; color: #fff; background: rgba(0,0,0,0.6); padding: 4px 12px; border-radius: 999px; }
+
+  .hud-bottom { position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 15; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+  .dm-overlay {
+    max-height: 112px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; width: 84%;
+    mask-image: linear-gradient(to bottom, transparent 0%, #000 18%);
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 18%);
+    scrollbar-width: none; padding-top: 12px;
+  }
+  .dm-overlay::-webkit-scrollbar { display: none; }
+  .dm-row { align-self: flex-start; padding: 3px 9px; border-radius: 10px; font-size: 11px; line-height: 1.38; background: rgba(12,14,20,0.68); backdrop-filter: blur(8px); color: #f8fafc; }
+  .dm-row.host { background: rgba(20,18,12,0.82); border: 1px solid rgba(245,195,100,0.55); color: #fde68a; }
+  .dm-row.order { background: rgba(255,59,107,0.84); font-weight: 700; }
+  .dm-row.system { background: rgba(12,26,22,0.82); border: 1px solid rgba(50,213,131,0.5); color: #bbf7d0; }
+  .dm-badge { display: inline-block; padding: 1px 5px; border-radius: 4px; font-size: 9.5px; font-weight: 800; margin-right: 4px; background: rgba(255,255,255,0.2); }
+  .dm-user { color: #fde68a; font-weight: 700; margin-right: 4px; }
+  .subtitle-box {
+    background: rgba(12,14,20,0.82); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 11px; padding: 7px 11px; font-size: 12.5px; line-height: 1.42; color: #fff; display: none;
+  }
+  .subtitle-box.show { display: block; }
+  .stage-clean .hud-top, .stage-clean .hud-bottom, .stage-clean .order-toast { display: none !important; }
+
+  .product-card {
+    width: 100%; max-width: 432px; display: flex; align-items: center; gap: 9px; padding: 9px 11px;
+    border-radius: 14px; background: rgba(255,255,255,0.96); color: #151720; box-shadow: 0 10px 26px rgba(0,0,0,0.35);
+  }
+  .prod-badge {
+    width: 44px; height: 44px; border-radius: 11px; flex-shrink: 0;
+    background: linear-gradient(135deg, #f5e6cc, #d99b52); color: #472708;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 800; font-size: 12px;
+  }
+  .prod-info { flex: 1; min-width: 0; }
+  .prod-title { font-size: 12px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .prod-spec { font-size: 10.5px; color: #667085; margin-top: 2px; }
+  .prod-price { font-size: 13px; font-weight: 800; color: #d94626; margin-top: 2px; }
+  .buy-btn { border: 0; border-radius: 999px; padding: 7px 13px; font-weight: 800; font-size: 12px; background: linear-gradient(135deg, #ff2c55, #ff6b4a); color: #fff; cursor: pointer; flex-shrink: 0; }
+
+  .dm-dock {
+    width: 100%; max-width: 432px; background: var(--panel); border: 1px solid var(--border);
+    border-radius: 14px; padding: 9px 11px; display: flex; flex-direction: column; gap: 7px;
+  }
+  .dm-input-row { display: flex; gap: 5px; align-items: center; }
+  .dm-input-row input {
+    background: #0d1018; border: 1px solid rgba(255,255,255,0.14); border-radius: 9px;
+    padding: 7px 9px; color: #fff; font-size: 12px; outline: none; min-width: 0;
+  }
+  .dm-input-row input:focus { border-color: var(--gold); }
+  .q-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+  .q-chip {
+    font-size: 11px; padding: 3.5px 8px; border-radius: 999px; cursor: pointer;
+    background: rgba(255,255,255,0.05); border: 1px solid var(--border); color: #cbd5e1; transition: 0.14s;
+  }
+  .q-chip:hover { border-color: var(--gold); color: var(--gold); background: rgba(245,195,100,0.1); }
+
+  .telemetry-bar {
+    width: 100%; max-width: 432px; background: var(--panel); border: 1px solid var(--border);
+    border-radius: 12px; padding: 8px 11px; font-size: 11px; color: #cbd5e1; display: flex; flex-direction: column; gap: 4px;
+  }
+  .tel-row { display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+  .tel-ok { color: var(--green); font-weight: 700; }
+  .tel-weld { color: #fde68a; font-family: ui-monospace, monospace; font-size: 10.5px; }
+
+  /* RIGHT COLUMN */
+  .right-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 15px; padding: 12px 14px; }
+  .panel.director-panel {
+    border-color: rgba(245,195,100,0.45);
+    background: linear-gradient(155deg, rgba(245,158,11,0.09), rgba(19,23,34,0.98) 55%);
+  }
+  .panel h3 {
+    margin: 0 0 9px 0; font-size: 13.5px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+  }
+  .panel h3 span { font-size: 11px; font-weight: 400; color: var(--muted); }
+
+  /* P0 DIRECTOR DIRECT-SHOOT STUDIO */
+  .dir-grid { display: flex; flex-direction: column; gap: 8px; }
+  .dir-row { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; }
+  .dir-input {
+    flex: 1; min-width: 200px; background: #0d1018; border: 1px solid rgba(245,195,100,0.28);
+    border-radius: 9px; padding: 8px 11px; color: #fff; font-size: 12.5px; outline: none;
+  }
+  .dir-input:focus { border-color: var(--gold); }
+  .dir-lbl { font-size: 11.5px; color: #cbd5e1; display: inline-flex; align-items: center; gap: 4px; }
+  .dir-shots { display: flex; flex-direction: column; gap: 7px; margin-top: 8px; max-height: 220px; overflow-y: auto; }
+  .shot-card {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    padding: 8px 10px; border-radius: 11px; background: rgba(255,255,255,0.04); border: 1px solid var(--border); font-size: 11.5px;
+  }
+  .shot-info { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 200px; }
+  .shot-title { font-weight: 700; color: #fde68a; }
+  .shot-meta { font-size: 10.5px; color: var(--muted); }
+  .shot-meta b { color: var(--green); }
+  .shot-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+  .basins-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; }
+  @media (max-width: 720px) { .basins-grid { grid-template-columns: repeat(2, 1fr); } }
+  .basin-card { background: var(--card); border: 1.5px solid var(--border); border-radius: 12px; overflow: hidden; transition: 0.16s; cursor: pointer; }
+  .basin-card.active { border-color: var(--green); box-shadow: 0 0 16px rgba(50,213,131,0.28); }
+  .basin-card.next { border-color: var(--gold); }
+  .basin-card img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; display: block; }
+  .basin-meta { padding: 6px 8px; }
+  .basin-id { font-size: 10.5px; font-family: ui-monospace, monospace; color: var(--gold); font-weight: 700; display: flex; justify-content: space-between; }
+  .basin-name { font-size: 11.5px; font-weight: 700; margin-top: 2px; }
+
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .tab { padding: 6px 11px; border-radius: 9px; background: var(--card); border: 1px solid var(--border); color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer; }
+  .tab.active { background: rgba(245,195,100,0.16); color: var(--gold); border-color: rgba(245,195,100,0.48); }
+
+  .clip-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 9px; }
+  .clip-btn {
+    text-align: left; padding: 9px 11px; border-radius: 12px; background: var(--card);
+    border: 1.5px solid var(--border); color: var(--text); cursor: pointer; transition: 0.14s;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .clip-btn:hover { border-color: rgba(245,195,100,0.55); transform: translateY(-1px); }
+  .clip-btn.playing { border-color: var(--green); background: rgba(50,213,131,0.13); }
+  .clip-btn.queued { border-color: var(--gold); }
+  .clip-btn .id { font-size: 10.5px; font-family: ui-monospace, monospace; color: var(--gold); display: flex; justify-content: space-between; align-items: center; }
+  .badge-admit { font-size: 9.5px; font-weight: 800; padding: 2px 6px; border-radius: 999px; background: rgba(50,213,131,0.18); color: #86efac; }
+  .clip-btn .name { font-size: 12px; font-weight: 700; }
+  .clip-btn .metrics { font-size: 10.5px; color: var(--muted); }
+  .clip-btn .metrics b { color: var(--green); }
+  .port-row { font-size: 10px; line-height: 1.45; padding-top: 4px; border-top: 1px dashed rgba(255,255,255,0.08); display: flex; flex-direction: column; gap: 2px; }
+  .port-tag { display: inline-block; padding: 1px 5px; border-radius: 4px; margin-right: 3px; margin-top: 2px; font-family: ui-monospace, monospace; font-size: 9.5px; background: rgba(122,182,255,0.15); color: #bfdbfe; }
+  .port-tag.out { background: rgba(50,213,131,0.15); color: #bbf7d0; }
+  .weld-sheet-img { width: 100%; border-radius: 12px; border: 1px solid var(--border); display: block; }
+
+  details.brain-box { background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: 12px; padding: 8px 12px; font-size: 12px; }
+  details.brain-box summary { cursor: pointer; font-weight: 700; color: #cbd5e1; }
+</style>
+</head>
+<body>
+<header>
+  <!-- Row 1: Brand + Live Pipeline Status + Broadcast Pacing -->
+  <div class="hdr-row">
+    <div class="brand">
+      <span>🪐 苏知意 · 木星环 75 AI 直播间</span>
+      <span class="pill green" id="graphPill">载入管网中…</span>
+      <span class="pill" id="g4Pill">检测 G4 中…</span>
+    </div>
+    <div class="ctrl-bar">
+      <button class="btn active" id="modeLiving">🌿 活人呼吸节奏</button>
+      <button class="btn" id="modeCommerce">🎙️ 专注带货巡播</button>
+      <button class="btn" id="modeSilent">🌙 纯静默发呆</button>
+      <button class="btn" id="btnMute">🔊 声音</button>
+      <button class="btn" id="btnClean">🖼️ 纯净验片</button>
+      <a class="btn" href="/stage" target="_blank">📺 纯净 OBS 舞台</a>
+    </div>
+  </div>
+
+  <!-- Row 2: V5.5 Core Controls — Reply Mode / Quality & Steps / Voice Engine / Restraint / Crowd Sim -->
+  <div class="hdr-row">
+    <div class="ctrl-bar">
+      <select class="sel" id="replyModeSelect" title="选择弹幕互动是否调用云端 G4 实时回复">
+        <option value="vault_only">⚡ 仅 0-GPU 母带秒回（省算力零等待）</option>
+        <option value="hybrid" selected>🤖 智能混动（命中母带秒回 + 开放弹幕 G4 实时回复）</option>
+        <option value="always_live">🔥 全量 G4 实时定制回复（每条弹幕都现烤）</option>
+      </select>
+      <select class="sel" id="qualSelect" title="选择云端 G4 实时回复与导演直拍的默认分辨率与步数档位">
+        <option value="2|448x576">🚀 448×576 · 2步极速实时流 (~7s)</option>
+        <option value="2|512x640">⚡ 512×640 · 2步流畅实时 (~10s)</option>
+        <option value="4|512x640">🎬 512×640 · 4步奶油流 (~16s)</option>
+        <option value="4|576x768" selected>💎 576×768 · 4步高清 768p (~22s)</option>
+        <option value="4|768x1024">👑 768×1024 · 4步 1K 电影母带级（可入库管网！）</option>
+      </select>
+      <select class="sel" id="voiceSelect" title="选择实时回复驱动方式">
+        <option value="indextts2" selected>🎙️ IndexTTS-2 情感真人声 + 零闪光锁</option>
+        <option value="silent_visual">🔇 纯视觉闭唇静音动作</option>
+      </select>
+      <label class="chk-pill" title="公域普通弹幕 25 秒冷却防刷（👑神秘人/导演台/0-GPU母带秒回不受限）">
+        <input type="checkbox" id="restraintChk" checked />
+        <span>🌿 公域克制(25s)</span>
+      </label>
+      <label class="chk-pill">
+        <input type="checkbox" id="crowdChk" />
+        <span>👥 模拟人气弹幕</span>
+      </label>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- LEFT: ZERO-FLASH LIVE STAGE + DANMAKU -->
+  <div class="stage-col">
+    <div class="phone-stage" id="phoneStage">
+      <video id="v0" playsinline preload="auto"></video>
+      <video id="v1" playsinline preload="auto"></video>
+
+      <div class="hud-top">
+        <div class="host-pill">
+          <img class="host-avatar" src="/anchors/anchor_M01_jupiter_B0_center.png" alt="苏知意" />
+          <div>
+            <div class="host-name">苏知意 · 木星环桌搭间</div>
+            <div class="host-sub" id="basinBadge">流转：B0_0 → B0_1</div>
+          </div>
+        </div>
+        <div class="top-right">
+          <div class="viewer-pill"><span class="dot"></span><span id="hudViewers">1,642</span> 在线</div>
+          <div class="clip-pill" id="clipTag">READY</div>
+        </div>
+      </div>
+
+      <div class="order-toast" id="orderToast"></div>
+
+      <div class="sound-prompt" id="soundPrompt">
+        <div class="sound-prompt-btn">🔊 点击解锁原声 · 进入活人感桌搭直播间</div>
+        <div class="sound-prompt-sub">4 低能基态自由漫游 · 严格沿已验法兰焊缝零闪光切换</div>
+      </div>
+
+      <div class="hud-bottom">
+        <div class="dm-overlay" id="dmOverlay"></div>
+        <div class="subtitle-box" id="subBox"></div>
+      </div>
+    </div>
+
+    <div class="product-card">
+      <div class="prod-badge"><span>🪐</span><span style="font-size:10px;">75%</span></div>
+      <div class="prod-info">
+        <div class="prod-title">木星环 75 · CNC铝坨坨三模客制化机械键盘</div>
+        <div class="prod-spec">Gasket软弹 · 木星光环旋钮 · 全键热插拔 · 仅剩 <b id="prodStock">37</b> 把</div>
+        <div class="prod-price">首发福利价 ¥399（顺丰包邮 · 一年只换不修）</div>
+      </div>
+      <button class="buy-btn" id="btnBuy">抢购</button>
+    </div>
+
+    <!-- Danmaku Dock with V5.5 VIP Toggle! -->
+    <div class="dm-dock">
+      <div class="dm-input-row">
+        <button class="btn" id="btnVip" title="👑 神秘人金手指：无视公域克制冷却，任意自定义弹幕 100% 强制触发云端 G4 实时演绎！">👑 神秘人</button>
+        <input id="dmUser" value="老板" style="flex:0 0 56px;width:56px;" placeholder="昵称" />
+        <input id="dmInput" style="flex:1;" placeholder="发弹幕（命中母带0秒回；开放弹幕按顶部策略走G4实时回）…" />
+        <button class="btn primary" id="btnSendDm">发送</button>
+      </div>
+      <div class="q-chips">
+        <button class="q-chip" data-dm="支持热插拔自己换轴换键帽吗？">🔧 问热插拔</button>
+        <button class="q-chip" data-dm="什么时候发货？有质保吗？">📦 发货质保</button>
+        <button class="q-chip" data-dm="举起来看看铝坨坨边框和旋钮">✋ 举起展示</button>
+        <button class="q-chip" data-dm="敲两下听听麻将音手感呀">🎹 敲轴试音</button>
+        <button class="q-chip" data-dm="主播辛苦了喝口温水歇会儿">🥤 喝口温水</button>
+        <button class="q-chip" data-dm="托腮发会儿呆好可爱">🫠 托腮发呆</button>
+        <button class="q-chip" data-dm="主播好美太温柔了">🫣 夸她好看</button>
+        <button class="q-chip" data-dm="已拍下一把木星环75！">🛍️ 已拍下</button>
+        <button class="q-chip" data-dm="主播今晚吃晚饭了吗，推荐一下这款键盘配色呀" style="border-color:rgba(245,195,100,0.45);color:#fde68a;">⚡ 测开放弹幕实时回</button>
+      </div>
+    </div>
+
+    <div class="telemetry-bar">
+      <div class="tel-row"><span id="telPlay">载入强连通管网中…</span><span class="tel-ok" id="telTrans">0 次验证对接</span></div>
+      <div class="tel-row"><span id="telLuma">管身墙面亮差：--</span><span id="telSeam">管身评分/锐度：--</span></div>
+      <div class="tel-weld" id="telWeld">🔩 实时法兰焊缝：等待首次验证对接…</div>
+    </div>
+  </div>
+
+  <!-- RIGHT: P0 DIRECTOR DIRECT-SHOOT STUDIO + 4-BASIN MANIFOLD + PIPE VAULT -->
+  <div class="right-col">
+    <!-- 🎬 P0 DIRECTOR DIRECT-SHOOT STUDIO (Restored & Upgraded with 4-Basin Pipe-Flange Vault Save!) -->
+    <div class="panel director-panel">
+      <h3>
+        <span style="color:#fbbf24;font-weight:800;font-size:14px;">🎬 P0 导演直拍台（后台异步云端 G4 渲染 · 不打断直播主线 · 支持验焊入库管网！）</span>
+        <span>中/英文动作直驱 + 可选原声 + 画质/步数/起止基态自由定</span>
+      </h3>
+      <div class="dir-grid">
+        <div class="dir-row">
+          <input class="dir-input" id="dirVisual" placeholder="🎬 画面/动作指令（中英文皆可）：例如『笑着双手比心再俏皮歪头』或『打个可爱小哈欠捂嘴偷笑』" />
+          <button class="btn gold" id="btnDirectorShoot">🎬 立即异步开拍</button>
+        </div>
+        <div class="dir-row">
+          <input class="dir-input" id="dirSpeech" style="border-color:rgba(255,255,255,0.16);" placeholder="🎙️ 可选配音台词（留空 = 纯画面闭唇小动作/发呆管子；填字 = IndexTTS-2 原声精准对口型）" />
+          <select class="sel" id="dirMood">
+            <option value="happy">😊 开心甜美</option>
+            <option value="warm">🌸 温柔真诚</option>
+            <option value="surprised">😮 惊喜俏皮</option>
+            <option value="excited">🎉 热烈宠粉</option>
+          </select>
+        </div>
+        <div class="dir-row">
+          <span class="dir-lbl">起点基态:
+            <select class="sel" id="dirStartBasin">
+              <option value="auto" selected>🤖 跟随当前</option>
+              <option value="B0_0">B0_0 正坐</option>
+              <option value="B0_1">B0_1 搭旋钮</option>
+              <option value="B0_2">B0_2 听弹幕</option>
+              <option value="B0_3">B0_3 托腮</option>
+            </select>
+          </span>
+          <span class="dir-lbl">→ 终点基态:
+            <select class="sel" id="dirEndBasin" title="自由直拍不锁尾帧，起身/转圈/大动作最听话；若要拍新管子验焊入库，选自动落下一基态或同基态闭环">
+              <option value="free" selected>🎥 自由直拍(不锁尾·最听话)</option>
+              <option value="auto_next">🔀 自动落下一基态(可验焊入库)</option>
+              <option value="same">🔁 同基态闭环(可验焊入库)</option>
+              <option value="B0_0">B0_0 正坐</option>
+              <option value="B0_1">B0_1 搭旋钮</option>
+              <option value="B0_2">B0_2 听弹幕</option>
+              <option value="B0_3">B0_3 托腮</option>
+            </select>
+          </span>
+          <span class="dir-lbl">⏱️ 时长:
+            <select class="sel" id="dirTargetSec">
+              <option value="0">🤖 按台词自动</option>
+              <option value="5" selected>⚡ 5秒 (单窗124f)</option>
+              <option value="6.4">💎 6.4秒 (单窗精拍)</option>
+              <option value="10">🎬 10秒 (2滑窗连拍)</option>
+              <option value="15">🎞️ 15秒 (3滑窗长镜)</option>
+            </select>
+          </span>
+          <span class="dir-lbl">🎞️ 步数:
+            <select class="sel" id="dirSteps">
+              <option value="0" selected>跟随画质栏</option>
+              <option value="2">⚡ 2步极速</option>
+              <option value="4">💎 4步电影精拍</option>
+            </select>
+          </span>
+          <span class="dir-lbl">📐 画质:
+            <select class="sel" id="dirRes">
+              <option value="follow" selected>跟随画质栏</option>
+              <option value="512x640">⚡ 512×640</option>
+              <option value="576x768">💎 576×768</option>
+              <option value="768x1024">👑 768×1024 1K母带级</option>
+            </select>
+          </span>
+          <label class="chk-pill"><input type="checkbox" id="dirAutoPlay" checked /><span>拍完自动插播</span></label>
+        </div>
+        <div class="q-chips">
+          <span style="font-size:11px;color:var(--muted);align-self:center;">直拍灵感一键填：</span>
+          <button class="q-chip dir-preset" data-v="从椅子上自然站起来，面带灿烂微笑挥手打招呼" data-s="大家好呀，站起来给直播间的宝子们打个招呼！">🧍 站起来挥手</button>
+          <button class="q-chip dir-preset" data-v="笑着双手比心再俏皮歪头" data-s="谢谢宝子们的支持，给你们大大比个心呀！">💖 比心宠粉</button>
+          <button class="q-chip dir-preset" data-v="偷打一个可爱小哈欠赶紧捂嘴害羞偷笑" data-s="">🥱 可爱小哈欠(静音)</button>
+          <button class="q-chip dir-preset" data-v="俏皮比耶再轻拧一下木星环金属旋钮" data-s="这颗木星金旋钮真的越拧越上头哦！">✌️ 比耶拧旋钮</button>
+          <button class="q-chip dir-preset" data-v="凑近镜头眨眼微笑再温柔挥手" data-s="">😘 凑近眨眼(静音)</button>
+          <button class="q-chip dir-preset" data-v="双手轻托举起木星环键盘展示铝坨坨边框再放稳" data-s="给你们近距离看看这把铝坨坨边框质感，超扎实！">⌨️ 举起解说</button>
+        </div>
+      </div>
+
+      <!-- Recent Director & Live Shots with 1-Click Play + Pipe-Flange Verified Save-to-Vault! -->
+      <div class="dir-shots" id="dirShotsList"></div>
+    </div>
+
+    <!-- 4-BASIN S0 MANIFOLD -->
+    <div class="panel">
+      <h3>
+        <span>🧬 4 低能基态流形 S0 = {B0_0, B0_1, B0_2, B0_3}（自由呼吸流转，点击沿最短已验管路切换）</span>
+        <span>绿色 = 当前出发基态 · 金框 = 本段终点基态</span>
+      </h3>
+      <div class="basins-grid" id="basinsGrid"></div>
+    </div>
+
+    <!-- OPTIONAL EXTERNAL LLM BRAIN SETTINGS -->
+    <details class="brain-box">
+      <summary>🧠 可选：接入外接大模型 API（DeepSeek / OpenAI 兼容，留空默认用内置木星环话术与中文直拍翻译）</summary>
+      <div class="dir-row" style="margin-top:8px;">
+        <input class="dir-input" id="apiBase" placeholder="API Base，如 https://api.deepseek.com/v1" style="min-width:180px;" />
+        <input class="dir-input" id="apiModel" placeholder="Model，如 deepseek-chat" style="flex:0 0 150px;min-width:120px;" />
+        <input class="dir-input" id="apiKey" type="password" placeholder="API Key (sk-...)" style="min-width:160px;" />
+        <button class="btn" id="btnSaveApi">保存大脑配置</button>
+      </div>
+    </details>
+
+    <!-- FULL 24+ PIPE-FLANGE VAULT -->
+    <div class="panel">
+      <h3>
+        <span>🔧 强连通管子质检库 & 首尾法兰连接表（仅允许沿验证焊缝边连接）</span>
+        <span>单击：沿验证管网排播 · 双击：立即切入</span>
+      </h3>
+      <div class="tabs" id="vaultTabs">
+        <button class="tab active" data-tab="ALL">🧬 全部入网 (<span id="cAll">0</span>)</button>
+        <button class="tab" data-tab="HABIT">🌿 活人小动作/发呆 (<span id="cHabit">0</span>)</button>
+        <button class="tab" data-tab="EVENT">✨ 意外小插曲 (<span id="cEvent">0</span>)</button>
+        <button class="tab" data-tab="SPEECH">🎙️ 原声讲品 & FAQ (<span id="cSpeech">0</span>)</button>
+        <button class="tab" data-tab="SHOW">⌨️ 键盘展示 (<span id="cShow">0</span>)</button>
+        <button class="tab" data-tab="DIRECTOR">🎬 导演入库 (<span id="cDir">0</span>)</button>
+        <button class="tab" data-tab="HEATMAP">🔩 法兰 5× 热力图</button>
+      </div>
+      <div id="vaultBody"></div>
+    </div>
+  </div>
+</main>
+
+<script>
+const DISSOLVE_MS = 210;
+const PRE_TRIGGER_S = 0.24;
+
+let activeEl = document.getElementById('v0');
+let standbyEl = document.getElementById('v1');
+activeEl.style.zIndex = '1'; activeEl.style.opacity = '1';
+standbyEl.style.zIndex = '2'; standbyEl.style.opacity = '0';
+
+let data = null;
+let byId = {};
+let assets = [];
+let admitted = [];
+let liveShots = [];
+let currentClip = null;
+let preloadedClip = null;
+let preloadedWeld = null;
+let recentIds = [];
+let queue = [];
+let playMode = 'living';
+let viewTab = 'ALL';
+let vipOn = false;
+let muted = true;
+let unlocked = false;
+let isTransitioning = false;
+let transitionCount = 0;
+let ws = null;
+let roomToneReady = false;
+let roomToneGain = null;
+
+const subBox = document.getElementById('subBox');
+const clipTag = document.getElementById('clipTag');
+const basinBadge = document.getElementById('basinBadge');
+const dmOverlay = document.getElementById('dmOverlay');
+
+function ensureRoomTone() {
+  if (roomToneReady || muted) return;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const ctx = new AC();
+    const buf = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
+    const ch = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < ch.length; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; ch[i] = last * 0.4; }
+    const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+    const flt = ctx.createBiquadFilter(); flt.type = 'lowpass'; flt.frequency.value = 250;
+    const g = ctx.createGain(); g.gain.value = 0.005;
+    src.connect(flt); flt.connect(g); g.connect(ctx.destination); src.start();
+    roomToneGain = g; roomToneReady = true;
+  } catch {}
+}
+
+function unlockAudio() {
+  unlocked = true; muted = false;
+  document.getElementById('soundPrompt').classList.add('hidden');
+  document.getElementById('btnMute').textContent = '🔊 声音：开启';
+  activeEl.muted = !(currentClip && currentClip.has_audio);
+  ensureRoomTone();
+  if (roomToneGain) roomToneGain.gain.value = 0.005;
+}
+
+function waitFirstPaintedFrame(vid) {
+  return new Promise(resolve => {
+    let done = false;
+    const finish = () => { if (!done) { done = true; resolve(); } };
+    if (typeof vid.requestVideoFrameCallback === 'function') {
+      vid.requestVideoFrameCallback(() => finish());
+      setTimeout(finish, 90);
+    } else {
+      requestAnimationFrame(() => requestAnimationFrame(finish));
+    }
+  });
+}
+
+function pickVerifiedSuccessor(fromClip) {
+  if (queue.length > 0) {
+    const nextClip = queue.shift();
+    const weld = (fromClip?.pipe_qc?.valid_successors || []).find(s => s.target_id === nextClip.asset_id) || null;
+    return { clip: nextClip, weld };
+  }
+  const succs = (fromClip?.pipe_qc?.valid_successors || [])
+    .map(s => ({ weld: s, clip: byId[s.target_id] }))
+    .filter(x => x.clip && x.clip.pipe_qc?.admission_status === 'ADMITTED');
+
+  if (!succs.length) {
+    const reentry = admitted.find(a => a.start_pose === fromClip?.end_pose) || admitted[0] || assets[0];
+    return { clip: reentry, weld: null };
+  }
+
+  const weighted = succs.map(item => {
+    const c = item.clip, pg = c.plate_group || '';
+    let w = 1.0;
+    if (playMode === 'silent') {
+      w = c.has_audio ? 0.01 : (pg === 'HUMAN_HABIT' || pg === 'SURPRISE_EVENT' ? 4.0 : 2.0);
+    } else if (playMode === 'commerce') {
+      w = c.has_audio ? (pg === 'PITCH_CROSS_BASIN' || pg === 'FAQ_INSTANT' ? 4.5 : 2.5) : (pg === 'PRODUCT_SHOWCASE' ? 3.0 : 1.0);
+    } else {
+      if (!c.has_audio && (pg === 'HUMAN_HABIT' || pg === 'BASIN_DRIFT')) w = 3.6;
+      else if (pg === 'SURPRISE_EVENT' || pg === 'DIRECTOR_VAULT') w = 2.6;
+      else if (pg === 'PRODUCT_SHOWCASE') w = 2.2;
+      else if (c.has_audio) w = (fromClip && fromClip.has_audio) ? 0.65 : 2.1;
+    }
+    if (c.end_pose === 'B0_3' || c.start_pose === 'B0_3') w *= 1.35;
+    if (recentIds.slice(-3).includes(c.asset_id)) w *= 0.12;
+    else if (recentIds.slice(-6).includes(c.asset_id)) w *= 0.45;
+    w *= (0.7 + (item.weld.weld_score || 70) / 200.0);
+    return { item, w };
+  });
+
+  const totalW = weighted.reduce((s, x) => s + x.w, 0);
+  let r = Math.random() * totalW;
+  for (const x of weighted) { r -= x.w; if (r <= 0) return x.item; }
+  return weighted[0].item;
+}
+
+function bfsPipePath(startId, targetId) {
+  if (!startId || startId === targetId) return targetId && byId[targetId] ? [byId[targetId]] : [];
+  const visited = new Set([startId]);
+  const q = [[startId, []]];
+  while (q.length) {
+    const [u, path] = q.shift();
+    for (const s of (byId[u]?.pipe_qc?.valid_successors || [])) {
+      const v = s.target_id;
+      if (!byId[v]) continue;
+      const np = [...path, byId[v]];
+      if (v === targetId) return np;
+      if (!visited.has(v)) { visited.add(v); q.push([v, np]); }
+    }
+  }
+  return byId[targetId] ? [byId[targetId]] : [];
+}
+
+function preloadNext(entry) {
+  if (!entry || !entry.clip) return;
+  const clip = entry.clip;
+  if (preloadedClip && preloadedClip.asset_id === clip.asset_id && standbyEl.readyState >= 2) return;
+  preloadedClip = clip; preloadedWeld = entry.weld;
+  standbyEl.src = '/' + clip.rel_path;
+  standbyEl.muted = muted || !clip.has_audio;
+  standbyEl.load();
+}
+
+function updateUI(clip, prevClip = null, weld = null) {
+  const pqc = clip.pipe_qc || {};
+  basinBadge.textContent = `流转：${clip.start_pose} → ${clip.end_pose}`;
+  clipTag.textContent = `${clip.asset_id} · ${clip.duration_s}s`;
+  if (clip.speech_text) { subBox.textContent = clip.speech_text; subBox.classList.add('show'); }
+  else { subBox.classList.remove('show'); }
+
+  document.getElementById('telPlay').textContent = `正在播：${clip.asset_id} ${clip.title_zh}`;
+  document.getElementById('telTrans').textContent = `已完成 ${transitionCount} 次验证对接`;
+  document.getElementById('telLuma').textContent = `墙面亮差：${pqc.wall_y_range ?? clip.final_wall_Y_range} | 步跳：${pqc.max_step_wall_dY ?? '-'}`;
+  document.getElementById('telSeam').textContent = `管身：${pqc.body_score ?? '-'}分 | 锐度：${pqc.sharpness_mean ?? clip.sharpness}`;
+  if (prevClip && weld) {
+    document.getElementById('telWeld').textContent =
+      `🔩 刚刚焊缝：${prevClip.asset_id} ══▶ ${clip.asset_id} | ${weld.grade}(${weld.weld_score}) · SSIM ${weld.seam_ssim} · Face ${weld.face_ssim} · ΔY ${weld.seam_wall_dY} · 光流 ${weld.flow_p90_px}px`;
+  } else if (clip.plate_group === 'DIRECTOR_SHOT' || clip.plate_group === 'LIVE_GENERATED') {
+    document.getElementById('telWeld').textContent = `🎬 云端实拍插播：${clip.asset_id} (${clip.quality_tag || ''}, 耗时 ${clip.gen_sec || '-'}s)`;
+  }
+
+  document.querySelectorAll('.basin-card').forEach(c => {
+    c.classList.toggle('active', c.dataset.basin === clip.start_pose);
+    c.classList.toggle('next', c.dataset.basin === clip.end_pose && clip.end_pose !== clip.start_pose);
+  });
+  document.querySelectorAll('.clip-btn').forEach(b => {
+    b.classList.toggle('playing', b.dataset.id === clip.asset_id);
+    b.classList.toggle('queued', queue.some(q => q.asset_id === b.dataset.id));
+  });
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'clip_report', clip_id: clip.asset_id, basin: clip.end_pose }));
+}
+
+async function transitionToNext(forcedClip = null) {
+  if (isTransitioning) return;
+  let next = forcedClip, weld = null;
+  if (!next) {
+    if (preloadedClip) { next = preloadedClip; weld = preloadedWeld; }
+    else { const p = pickVerifiedSuccessor(currentClip); next = p.clip; weld = p.weld; }
+  }
+  if (!next) return;
+  isTransitioning = true;
+  const prevClip = currentClip;
+  preloadedClip = null; preloadedWeld = null;
+
+  const outgoing = activeEl, incoming = standbyEl;
+  outgoing.style.transition = 'none'; outgoing.style.zIndex = '1'; outgoing.style.opacity = '1';
+  incoming.style.transition = 'none'; incoming.style.zIndex = '2'; incoming.style.opacity = '0';
+
+  const wantSrc = '/' + next.rel_path;
+  if (!incoming.src.endsWith(wantSrc)) { incoming.src = wantSrc; incoming.load(); }
+  incoming.currentTime = 0;
+  incoming.muted = muted || !next.has_audio;
+  incoming.volume = 1;
+
+  try { await incoming.play(); } catch { incoming.muted = true; await incoming.play().catch(() => {}); }
+  await waitFirstPaintedFrame(incoming);
+
+  void incoming.offsetWidth;
+  incoming.style.transition = `opacity ${DISSOLVE_MS}ms cubic-bezier(0.4, 0, 0.2, 1)`;
+  incoming.style.opacity = '1';
+
+  transitionCount += 1;
+  currentClip = next;
+  recentIds.push(next.asset_id);
+  if (recentIds.length > 12) recentIds.shift();
+  updateUI(next, prevClip, weld);
+
+  setTimeout(() => {
+    incoming.style.transition = 'none'; incoming.style.zIndex = '1'; incoming.style.opacity = '1';
+    outgoing.style.transition = 'none'; outgoing.style.zIndex = '2'; outgoing.style.opacity = '0';
+    try { outgoing.pause(); } catch {}
+    activeEl = incoming; standbyEl = outgoing;
+    isTransitioning = false;
+    preloadNext(pickVerifiedSuccessor(currentClip));
+  }, DISSOLVE_MS + 25);
+}
+
+[document.getElementById('v0'), document.getElementById('v1')].forEach(v => {
+  v.addEventListener('timeupdate', () => {
+    if (v !== activeEl || isTransitioning || !v.duration || isNaN(v.duration)) return;
+    const rem = v.duration - v.currentTime;
+    if (rem <= 1.8 && !preloadedClip) preloadNext(pickVerifiedSuccessor(currentClip));
+    if (rem <= PRE_TRIGGER_S && preloadedClip && standbyEl.readyState >= 2) transitionToNext();
+  });
+  v.addEventListener('ended', () => { if (v === activeEl && !isTransitioning) transitionToNext(); });
+});
+
+function appendDm(item) {
+  const row = document.createElement('div');
+  row.className = `dm-row ${item.kind || 'viewer'}`;
+  const b = item.badge ? `<span class="dm-badge">${item.badge}</span>` : '';
+  row.innerHTML = `${b}<span class="dm-user">${item.user}:</span><span>${item.text}</span>`;
+  dmOverlay.appendChild(row);
+  while (dmOverlay.children.length > 26) dmOverlay.removeChild(dmOverlay.firstChild);
+  dmOverlay.scrollTop = dmOverlay.scrollHeight;
+}
+
+let toastT = null;
+function showOrderToast(user) {
+  const el = document.getElementById('orderToast');
+  el.textContent = `🛍️ ${user} 刚拍下木星环 75 机械键盘 ¥399！`;
+  el.classList.add('show');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => el.classList.remove('show'), 4200);
+}
+
+function updateStats(st) {
+  if (!st) return;
+  document.getElementById('hudViewers').textContent = (st.viewers || 0).toLocaleString();
+  document.getElementById('prodStock').textContent = st.stock ?? 37;
+}
+
+function updateG4(g4) {
+  if (!g4) return;
+  const p = document.getElementById('g4Pill');
+  p.textContent = g4.status_text || '检测中…';
+  p.className = 'pill ' + (g4.busy ? 'busy' : (g4.comfy_ok && g4.tts_ok ? 'green' : ''));
+}
+
+function applyConfigUI(cfg) {
+  if (!cfg) return;
+  if (cfg.reply_mode) document.getElementById('replyModeSelect').value = cfg.reply_mode;
+  if (cfg.quality) document.getElementById('qualSelect').value = cfg.quality;
+  if (cfg.voice_engine) document.getElementById('voiceSelect').value = cfg.voice_engine;
+  if (cfg.restraint_enabled !== undefined) document.getElementById('restraintChk').checked = Boolean(cfg.restraint_enabled);
+  if (cfg.crowd_sim !== undefined) document.getElementById('crowdChk').checked = Boolean(cfg.crowd_sim);
+  if (cfg.dir_target_sec !== undefined) {
+    const sel = document.getElementById('dirTargetSec');
+    const v = String(cfg.dir_target_sec);
+    sel.value = [...sel.options].some(o => o.value === v) ? v : '5';
+  }
+  if (cfg.dir_steps !== undefined) document.getElementById('dirSteps').value = String(cfg.dir_steps);
+  if (cfg.dir_resolution) document.getElementById('dirRes').value = cfg.dir_resolution;
+  if (cfg.dir_start_basin) document.getElementById('dirStartBasin').value = cfg.dir_start_basin;
+  if (cfg.dir_end_basin) document.getElementById('dirEndBasin').value = cfg.dir_end_basin;
+  if (cfg.api_base) document.getElementById('apiBase').value = cfg.api_base;
+  if (cfg.api_model) document.getElementById('apiModel').value = cfg.api_model;
+}
+
+function renderDirShots() {
+  const box = document.getElementById('dirShotsList');
+  box.innerHTML = '';
+  if (!liveShots.length) {
+    box.innerHTML = '<div style="font-size:11.5px;color:var(--muted);padding:4px 2px;">暂无直拍成片——在上方填动作或点灵感标签即可后台异步直拍，拍完可一键验焊入库到管网！</div>';
+    return;
+  }
+  liveShots.slice(0, 8).forEach(c => {
+    const bqc = c.pipe_qc || {};
+    const div = document.createElement('div');
+    div.className = 'shot-card';
+    const saveLbl = c.saved_to_vault ? `✅ 已入网 (${c.vault_asset_id})` : (c.can_vault ? '💾 验焊入库管网' : '⚠️ 仅试播(未达1K闭环门禁)');
+    const promptPreview = (c.action_en || '').slice(0, 120) + ((c.action_en || '').length > 120 ? '…' : '');
+    div.innerHTML = `
+      <div class="shot-info">
+        <div class="shot-title">${c.asset_id} · ${c.title_zh} (${c.start_pose}→${c.end_pose})</div>
+        <div class="shot-meta">${c.quality_tag || ''} · 耗时 ${c.gen_sec}s · 管身 <b>${bqc.body_score ?? '-'}分</b> · 墙差 ${bqc.wall_y_range ?? '-'} · 预检焊缝 IN=${c.preview_in_cnt ?? 0}(${c.preview_in_grade || '-'}) / OUT=${c.preview_out_cnt ?? 0}(${c.preview_out_grade || '-'})</div>
+        <div class="shot-meta" style="color:#a5b4fc;margin-top:2px;" title="${(c.action_en || '').replace(/"/g, '&quot;')}">📝 实发提示词：${promptPreview}</div>
+      </div>
+      <div class="shot-actions">
+        <button class="btn" data-play="${c.asset_id}">▶ 立即插播</button>
+        <button class="btn ${c.can_vault && !c.saved_to_vault ? 'active' : ''}" data-save="${c.asset_id}" ${c.saved_to_vault ? 'disabled' : ''}>${saveLbl}</button>
+      </div>
+    `;
+    div.querySelector('[data-play]').onclick = () => {
+      if (!unlocked) unlockAudio();
+      queue = []; preloadedClip = null;
+      transitionToNext(c);
+    };
+    div.querySelector('[data-save]').onclick = async (ev) => {
+      const b = ev.target;
+      b.disabled = true; b.textContent = '验焊入网中…';
+      const res = await postJson('/api/save_to_vault', { clip_id: c.asset_id });
+      if (res.ok) {
+        c.saved_to_vault = true; c.vault_asset_id = res.asset_id;
+        renderDirShots();
+      } else {
+        alert(res.error || '入库失败');
+        b.disabled = false; b.textContent = saveLbl;
+      }
+    };
+    box.appendChild(div);
+  });
+}
+
+function renderBasins() {
+  const bGrid = document.getElementById('basinsGrid');
+  bGrid.innerHTML = '';
+  Object.entries(data.basins || {}).forEach(([bk, b]) => {
+    const div = document.createElement('div');
+    div.className = 'basin-card';
+    div.dataset.basin = bk;
+    div.innerHTML = `
+      <img src="/${b.anchor}?t=${Date.now()}" alt="${bk}" />
+      <div class="basin-meta">
+        <div class="basin-id"><span>${bk}</span><span>低能基态</span></div>
+        <div class="basin-name">${b.name_zh}</div>
+      </div>
+    `;
+    div.onclick = () => {
+      if (!unlocked) unlockAudio();
+      const target = admitted.find(a => a.start_pose === bk);
+      if (target && currentClip) {
+        queue = bfsPipePath(currentClip.asset_id, target.asset_id);
+        preloadedClip = null;
+        if (queue.length) preloadNext({ clip: queue[0], weld: null });
+      }
+    };
+    bGrid.appendChild(div);
+  });
+}
+
+function renderVault() {
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === viewTab));
+  const body = document.getElementById('vaultBody');
+  body.innerHTML = '';
+  if (viewTab === 'HEATMAP') {
+    body.innerHTML = `<img class="weld-sheet-img" src="/qc/jupiter_flange_welds.jpg?t=${Date.now()}" alt="法兰5x热力图" />`;
+    return;
+  }
+  const list = assets.filter(a => {
+    const pg = a.plate_group || '';
+    if (viewTab === 'ALL') return true;
+    if (viewTab === 'HABIT') return pg === 'HUMAN_HABIT' || pg === 'BASIN_DRIFT';
+    if (viewTab === 'EVENT') return pg === 'SURPRISE_EVENT' || pg === 'LIVE_REACTION';
+    if (viewTab === 'SPEECH') return pg === 'PITCH_CROSS_BASIN' || pg === 'FAQ_INSTANT';
+    if (viewTab === 'SHOW') return pg === 'PRODUCT_SHOWCASE';
+    if (viewTab === 'DIRECTOR') return pg === 'DIRECTOR_VAULT';
+    return true;
+  });
+  const grid = document.createElement('div');
+  grid.className = 'clip-grid';
+  if (!list.length) grid.innerHTML = '<div style="font-size:12px;color:var(--muted);padding:8px;">该分类暂无入网管子（可在上方导演直拍台现拍并一键验焊入库！）</div>';
+  list.forEach(a => {
+    const pqc = a.pipe_qc || {};
+    const preds = (pqc.valid_predecessors || []).slice(0, 4).map(x => `<span class="port-tag">${x.source_id} ${x.grade}(${x.seam_ssim.toFixed(3)})</span>`).join('');
+    const succs = (pqc.valid_successors || []).slice(0, 4).map(x => `<span class="port-tag out">${x.target_id} ${x.grade}(${x.seam_ssim.toFixed(3)})</span>`).join('');
+    const btn = document.createElement('button');
+    btn.className = 'clip-btn';
+    btn.dataset.id = a.asset_id;
+    btn.innerHTML = `
+      <div class="id">
+        <span>${a.asset_id} · ${a.start_pose}→${a.end_pose} (${a.duration_s}s ${a.has_audio ? '🎙️' : '🔇'})</span>
+        <span class="badge-admit">🟢 ${pqc.body_score ?? 95}分</span>
+      </div>
+      <div class="name">${a.title_zh}</div>
+      <div class="metrics">墙差: <b>${pqc.wall_y_range ?? a.final_wall_Y_range}</b> | 步跳: <b>${pqc.max_step_wall_dY ?? '-'}</b> | 锐度: ${pqc.sharpness_mean ?? a.sharpness}</div>
+      <div class="port-row">
+        <div>⬅️ <b>头可接(${pqc.in_degree ?? 0})</b>: ${preds}</div>
+        <div>➡️ <b>尾可接(${pqc.out_degree ?? 0})</b>: ${succs}</div>
+      </div>
+    `;
+    btn.onclick = () => {
+      if (!unlocked) unlockAudio();
+      if (currentClip) {
+        queue = bfsPipePath(currentClip.asset_id, a.asset_id);
+        preloadedClip = null;
+        if (queue.length) preloadNext({ clip: queue[0], weld: null });
+      }
+    };
+    btn.ondblclick = () => { if (!unlocked) unlockAudio(); queue = []; preloadedClip = null; transitionToNext(a); };
+    grid.appendChild(btn);
+  });
+  body.appendChild(grid);
+  if (currentClip) updateUI(currentClip);
+}
+
+function applyState(d) {
+  data = d;
+  assets = d.assets || [];
+  liveShots = d.live_generated || [];
+  byId = {};
+  [...assets, ...liveShots].forEach(a => { byId[a.asset_id] = a; });
+  admitted = assets.filter(a => a.pipe_qc?.admission_status === 'ADMITTED');
+
+  const sum = d.pipe_graph_summary || {};
+  document.getElementById('graphPill').textContent =
+    `强连通管网：${sum.admitted_pipes ?? admitted.length}/${sum.total_pipes ?? assets.length} 入网 · ${sum.total_verified_welds ?? 0} 条真帧焊缝`;
+
+  document.getElementById('cAll').textContent = assets.length;
+  document.getElementById('cHabit').textContent = assets.filter(a => ['HUMAN_HABIT', 'BASIN_DRIFT'].includes(a.plate_group)).length;
+  document.getElementById('cEvent').textContent = assets.filter(a => ['SURPRISE_EVENT', 'LIVE_REACTION'].includes(a.plate_group)).length;
+  document.getElementById('cSpeech').textContent = assets.filter(a => ['PITCH_CROSS_BASIN', 'FAQ_INSTANT'].includes(a.plate_group)).length;
+  document.getElementById('cShow').textContent = assets.filter(a => a.plate_group === 'PRODUCT_SHOWCASE').length;
+  document.getElementById('cDir').textContent = assets.filter(a => a.plate_group === 'DIRECTOR_VAULT').length;
+
+  updateStats(d.stats);
+  updateG4(d.g4);
+  applyConfigUI(d.config);
+  renderBasins();
+  renderDirShots();
+  renderVault();
+
+  if (!dmOverlay.children.length) {
+    (d.danmaku || []).forEach(appendDm);
+    if (!(d.danmaku || []).length) {
+      appendDm({ user: '系统', text: '已恢复 V5.5 完整播控：顶部可选「实时回复策略 & 画质步数」，右侧即开「🎬 P0 导演直拍台」！', kind: 'system', badge: 'V2.0' });
+    }
+  }
+
+  if (!currentClip && admitted.length) {
+    const first = byId['KBD-ID-01'] || byId['KBD-P04'] || admitted[0];
+    activeEl.src = '/' + first.rel_path;
+    activeEl.muted = true;
+    activeEl.play().catch(() => {});
+    currentClip = first;
+    recentIds = [first.asset_id];
+    updateUI(first);
+    preloadNext(pickVerifiedSuccessor(first));
+  }
+}
+
+async function postJson(url, body) {
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+  return r.json();
+}
+
+function pushConfig() {
+  postJson('/api/config', {
+    reply_mode: document.getElementById('replyModeSelect').value,
+    quality: document.getElementById('qualSelect').value,
+    voice_engine: document.getElementById('voiceSelect').value,
+    restraint_enabled: document.getElementById('restraintChk').checked,
+    crowd_sim: document.getElementById('crowdChk').checked,
+    dir_target_sec: parseFloat(document.getElementById('dirTargetSec').value),
+    dir_steps: parseInt(document.getElementById('dirSteps').value, 10),
+    dir_resolution: document.getElementById('dirRes').value,
+    dir_start_basin: document.getElementById('dirStartBasin').value,
+    dir_end_basin: document.getElementById('dirEndBasin').value,
+  });
+}
+
+function connectWS() {
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  ws = new WebSocket(`${proto}//${location.host}/ws`);
+  ws.onmessage = (ev) => {
+    const m = JSON.parse(ev.data);
+    if (m.type === 'state_sync') applyState(m);
+    else if (m.type === 'danmaku_new') appendDm(m.item);
+    else if (m.type === 'stats_update') updateStats(m.stats);
+    else if (m.type === 'order_toast') { updateStats(m.stats); showOrderToast(m.user); }
+    else if (m.type === 'g4_status') updateG4(m.g4);
+    else if (m.type === 'config_update') applyConfigUI(m.config);
+    else if (m.type === 'route_to_clip' && m.target_id && byId[m.target_id]) {
+      if (currentClip) {
+        queue = bfsPipePath(currentClip.asset_id, m.target_id);
+        preloadedClip = null;
+        if (queue.length) preloadNext({ clip: queue[0], weld: null });
+      }
+    } else if (m.type === 'live_clip_ready' && m.clip) {
+      byId[m.clip.asset_id] = m.clip;
+      liveShots.unshift(m.clip);
+      renderDirShots();
+      if (m.auto_play !== false) {
+        queue = [m.clip]; preloadedClip = null;
+        preloadNext({ clip: m.clip, weld: null });
+      }
+    }
+  };
+  ws.onclose = () => setTimeout(connectWS, 2000);
+}
+
+// Event bindings
+['replyModeSelect', 'qualSelect', 'voiceSelect', 'restraintChk', 'crowdChk', 'dirTargetSec', 'dirSteps', 'dirRes', 'dirStartBasin', 'dirEndBasin'].forEach(id => {
+  document.getElementById(id).addEventListener('change', pushConfig);
+});
+
+function setMode(m) {
+  playMode = m;
+  document.getElementById('modeLiving').classList.toggle('active', m === 'living');
+  document.getElementById('modeCommerce').classList.toggle('active', m === 'commerce');
+  document.getElementById('modeSilent').classList.toggle('active', m === 'silent');
+  preloadedClip = null;
+}
+document.getElementById('modeLiving').onclick = () => setMode('living');
+document.getElementById('modeCommerce').onclick = () => setMode('commerce');
+document.getElementById('modeSilent').onclick = () => setMode('silent');
+document.getElementById('soundPrompt').onclick = () => unlockAudio();
+document.getElementById('btnMute').onclick = () => {
+  if (!unlocked) { unlockAudio(); return; }
+  muted = !muted;
+  activeEl.muted = muted || !(currentClip && currentClip.has_audio);
+  if (roomToneGain) roomToneGain.gain.value = muted ? 0 : 0.005;
+  document.getElementById('btnMute').textContent = muted ? '🔇 声音：已静音' : '🔊 声音：开启';
+};
+document.getElementById('btnClean').onclick = () => document.getElementById('phoneStage').classList.toggle('stage-clean');
+
+document.getElementById('btnVip').onclick = (e) => {
+  vipOn = !vipOn;
+  e.target.classList.toggle('vip-on', vipOn);
+  e.target.textContent = vipOn ? '👑 神秘人:ON' : '👑 神秘人';
+};
+
+function sendDm(txt) {
+  if (!txt.trim()) return;
+  if (!unlocked) unlockAudio();
+  postJson('/api/danmaku', {
+    user: document.getElementById('dmUser').value || '老板',
+    text: txt.trim(),
+    is_vip: vipOn,
+  });
+}
+document.getElementById('btnSendDm').onclick = () => { const i = document.getElementById('dmInput'); sendDm(i.value); i.value = ''; };
+document.getElementById('dmInput').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('btnSendDm').click(); });
+document.querySelectorAll('.q-chip:not(.dir-preset)').forEach(c => c.onclick = () => sendDm(c.dataset.dm));
+document.getElementById('btnBuy').onclick = () => { if (!unlocked) unlockAudio(); postJson('/api/order', { user: document.getElementById('dmUser').value || '老板' }); };
+
+// Director presets & shoot button
+document.querySelectorAll('.dir-preset').forEach(b => {
+  b.onclick = () => {
+    document.getElementById('dirVisual').value = b.dataset.v || '';
+    document.getElementById('dirSpeech').value = b.dataset.s || '';
+  };
+});
+document.getElementById('btnDirectorShoot').onclick = async () => {
+  if (!unlocked) unlockAudio();
+  const visual = document.getElementById('dirVisual').value.trim();
+  const speech = document.getElementById('dirSpeech').value.trim();
+  if (!visual && !speech) { document.getElementById('dirVisual').focus(); return; }
+  const res = await postJson('/api/director_shoot', {
+    visual_prompt: visual,
+    speech_text: speech,
+    mood: document.getElementById('dirMood').value,
+    start_basin: document.getElementById('dirStartBasin').value,
+    end_basin: document.getElementById('dirEndBasin').value,
+    target_sec: parseFloat(document.getElementById('dirTargetSec').value),
+    steps: parseInt(document.getElementById('dirSteps').value, 10),
+    resolution: document.getElementById('dirRes').value,
+    quality: document.getElementById('qualSelect').value,
+    auto_play: document.getElementById('dirAutoPlay').checked,
+  });
+  if (!res.ok) alert(res.error || '提交直拍失败');
+};
+
+document.getElementById('btnSaveApi').onclick = async () => {
+  await postJson('/api/config', {
+    api_base: document.getElementById('apiBase').value.trim(),
+    api_model: document.getElementById('apiModel').value.trim(),
+    api_key: document.getElementById('apiKey').value.trim(),
+  });
+  appendDm({ user: '系统', text: '已保存外接大模型配置！', kind: 'system', badge: '大脑' });
+};
+
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => { viewTab = t.dataset.tab; renderVault(); });
+
+connectWS();
+</script>
+</body>
+</html>

@@ -1,0 +1,1650 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>V5.5 姿态流转 × 连续情绪(V,A) × 三层调度直播台 · 苏知意</title>
+<style>
+  :root {
+    --bg: #090b10; --panel: #121622; --panel-2: #191f30;
+    --border: rgba(255,255,255,0.085); --text: #f3f6fb; --muted: #8b96ad;
+    --accent: #ff4d79; --accent-2: #7c5cff; --cyan: #38bdf8; --ok: #22c55e; --warn: #f59e0b; --gold: #fbbf24; --mint: #34d399;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; min-height: 100vh; display: flex; flex-direction: column; }
+  header { min-height: 54px; padding: 6px 18px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; border-bottom: 1px solid var(--border); background: rgba(18,22,34,0.94); backdrop-filter: blur(12px); }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; flex-wrap: wrap; }
+  .live-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); animation: pulse 1.6s infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.85); } }
+  .pill { font-size: 11.5px; padding: 3px 9px; border-radius: 999px; background: var(--panel-2); color: var(--muted); border: 1px solid var(--border); white-space: nowrap; }
+  .pill.ok { color: #86efac; border-color: rgba(34,197,94,0.35); background: rgba(34,197,94,0.12); }
+  .pill.busy { color: #fde68a; border-color: rgba(245,158,11,0.35); background: rgba(245,158,11,0.12); }
+  .pill.cyan { color: #7dd3fc; border-color: rgba(56,189,248,0.4); background: rgba(56,189,248,0.12); font-weight: 600; }
+  .pill.gold { color: #fde68a; border-color: rgba(251,191,36,0.4); background: rgba(251,191,36,0.12); }
+  .pill.mint { color: #6ee7b7; border-color: rgba(52,211,153,0.4); background: rgba(52,211,153,0.12); font-weight: 600; }
+  .pill.purple { color: #d8b4fe; border-color: rgba(168,85,247,0.4); background: rgba(168,85,247,0.14); font-weight: 600; }
+  .hdr-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .hdr-link { color: #cbd5e1; text-decoration: none; font-size: 12px; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel-2); }
+
+  main { flex: 1; display: grid; grid-template-columns: minmax(340px, 500px) 1fr; gap: 16px; padding: 16px; max-width: 1460px; width: 100%; margin: 0 auto; align-items: start; }
+  @media (max-width: 920px) { main { grid-template-columns: 1fr; } }
+
+  .stage-wrap { position: relative; width: 100%; aspect-ratio: 3 / 4; max-height: 78vh; background: #000; border-radius: 18px; overflow: hidden; border: 1px solid var(--border); box-shadow: 0 22px 64px rgba(0,0,0,0.7); }
+  .stage-wrap video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; will-change: opacity; }
+  .stage-top { position: absolute; top: 12px; left: 12px; right: 12px; z-index: 10; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; pointer-events: none; }
+  .streamer-badge { display: flex; align-items: center; gap: 8px; background: rgba(0,0,0,0.62); backdrop-filter: blur(10px); padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.14); max-width: 65%; }
+  .streamer-badge .tag-live { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; white-space: nowrap; }
+  .streamer-badge .name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .streamer-badge .state-txt { font-size: 11px; color: #dbe4f8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hud-metrics { background: rgba(0,0,0,0.64); backdrop-filter: blur(8px); padding: 6px 10px; border-radius: 10px; font-size: 11px; color: #cbd5e1; line-height: 1.5; border: 1px solid rgba(255,255,255,0.12); text-align: right; }
+
+  .stream-strip { position: absolute; top: 68px; left: 12px; z-index: 10; background: rgba(15,23,42,0.82); backdrop-filter: blur(8px); padding: 4px 10px; border-radius: 999px; font-size: 11px; color: #bae6fd; border: 1px solid rgba(56,189,248,0.35); pointer-events: none; max-width: calc(100% - 24px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .va-badge-stage { position: absolute; top: 96px; left: 12px; z-index: 10; background: rgba(15,23,42,0.78); backdrop-filter: blur(8px); padding: 3px 10px; border-radius: 999px; font-size: 11px; color: #a7f3d0; border: 1px solid rgba(52,211,153,0.35); pointer-events: none; }
+  .gift-banner { position: absolute; top: 128px; left: 14px; right: 14px; z-index: 12; pointer-events: none; background: linear-gradient(90deg, rgba(255,77,121,0.92), rgba(124,92,255,0.92)); color: #fff; padding: 9px 14px; border-radius: 12px; font-weight: 700; font-size: 14px; opacity: 0; transform: translateY(-10px); transition: all 0.3s ease; }
+  .gift-banner.show { opacity: 1; transform: translateY(0); }
+  .reply-pin { position: absolute; left: 14px; right: 14px; bottom: 72px; z-index: 11; pointer-events: none; text-align: center; opacity: 0; transition: opacity 0.25s; }
+  .reply-pin.show { opacity: 1; }
+  .reply-pin-inner { display: inline-block; max-width: 94%; background: linear-gradient(135deg, rgba(124,92,255,0.88), rgba(255,77,121,0.86)); color: #fff; padding: 5px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 600; }
+  .subtitle-bar { position: absolute; left: 14px; right: 14px; bottom: 18px; z-index: 10; text-align: center; pointer-events: none; }
+  .subtitle-text { display: inline-block; max-width: 94%; background: rgba(0,0,0,0.72); backdrop-filter: blur(8px); color: #fff; padding: 8px 14px; border-radius: 12px; font-size: 15px; line-height: 1.45; font-weight: 600; }
+  .subtitle-text:empty { display: none; }
+
+  .unmute-overlay { position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: rgba(0,0,0,0.48); backdrop-filter: blur(4px); cursor: pointer; }
+  .unmute-overlay.hidden { display: none; }
+  .unmute-btn { padding: 13px 26px; border-radius: 999px; border: none; cursor: pointer; background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; font-size: 15px; font-weight: 700; box-shadow: 0 10px 30px rgba(255,77,121,0.35); }
+  .unmute-sub { font-size: 12.5px; color: #e2e8f0; text-align: center; padding: 0 22px; line-height: 1.5; }
+
+  .stage-footer { margin-top: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .mini-btn { padding: 6px 11px; border-radius: 9px; border: 1px solid var(--border); background: var(--panel); color: var(--text); font-size: 12px; cursor: pointer; }
+  .mini-btn.active { border-color: rgba(255,77,121,0.6); background: rgba(255,77,121,0.16); color: #ffd1dc; }
+  .mini-btn.mint-btn { border-color: rgba(52,211,153,0.45); background: rgba(52,211,153,0.12); color: #a7f3d0; }
+
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 18px; display: flex; flex-direction: column; min-height: 78vh; overflow: hidden; }
+  .controls-bar { padding: 12px 14px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; background: rgba(255,255,255,0.015); }
+  .row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .mode-btn { flex: 1; min-width: 82px; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel-2); color: var(--muted); font-size: 12.5px; font-weight: 600; cursor: pointer; }
+  .mode-btn.active { background: linear-gradient(135deg, rgba(255,77,121,0.22), rgba(124,92,255,0.22)); border-color: rgba(255,77,121,0.55); color: #fff; }
+  .select-sm { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 5px 8px; font-size: 12px; }
+  .toggle-lbl { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #cbd5e1; cursor: pointer; background: var(--panel-2); padding: 5px 9px; border-radius: 8px; border: 1px solid var(--border); }
+
+  .chat-feed { flex: 1; min-height: 220px; max-height: 39vh; overflow-y: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 9px; }
+  .msg { padding: 9px 12px; border-radius: 12px; font-size: 13px; line-height: 1.5; border: 1px solid var(--border); background: rgba(255,255,255,0.025); }
+  .msg.user { border-left: 3px solid var(--cyan); }
+  .msg.gift { border-left: 3px solid var(--accent); background: rgba(255,77,121,0.08); }
+  .msg.host { border-left: 3px solid #a78bfa; background: rgba(124,92,255,0.08); }
+  .msg.faq { border-left: 3px solid var(--mint); background: rgba(52,211,153,0.08); }
+  .msg.sys { font-size: 12px; color: var(--muted); background: transparent; border: none; padding: 2px 4px; }
+  .msg-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 3px; font-size: 11.5px; color: var(--muted); }
+  .msg-head .who { font-weight: 700; color: #e2e8f0; }
+  .director-tags { margin-top: 5px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .dtag { font-size: 11px; padding: 2px 7px; border-radius: 6px; background: rgba(255,255,255,0.06); color: #cbd5e1; }
+
+  .quick-bar { padding: 8px 14px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 7px; background: rgba(0,0,0,0.18); }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { font-size: 11.5px; padding: 4px 9px; border-radius: 999px; border: 1px solid var(--border); background: var(--panel-2); color: #dbe4f8; cursor: pointer; }
+  .chip.gift-chip { border-color: rgba(255,77,121,0.35); background: rgba(255,77,121,0.1); }
+  .chip.faq-chip { border-color: rgba(52,211,153,0.4); background: rgba(52,211,153,0.1); color: #a7f3d0; }
+
+  .input-bar { padding: 10px 14px 12px; border-top: 1px solid var(--border); display: flex; gap: 8px; align-items: center; background: #0e121c; }
+  .nick-input { width: 82px; padding: 9px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font-size: 12.5px; }
+  .danmaku-input { flex: 1; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font-size: 13.5px; }
+  .send-btn { padding: 9px 16px; border-radius: 10px; border: none; cursor: pointer; background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; font-weight: 700; font-size: 13px; }
+
+  details.settings { border-top: 1px solid var(--border); padding: 8px 14px; background: #0c1018; font-size: 12px; }
+  details.settings summary { cursor: pointer; color: #cbd5e1; user-select: none; font-weight: 600; }
+  .settings-grid { margin-top: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .settings-grid input, .settings-grid textarea { width: 100%; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font-size: 12px; }
+  .settings-grid .full { grid-column: 1 / -1; }
+
+  .asset-table-wrap { margin-top: 8px; max-height: 280px; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px; background: #090d16; }
+  .asset-table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  .asset-table th, .asset-table td { padding: 6px 8px; border-bottom: 1px solid rgba(255,255,255,0.06); text-align: left; }
+  .asset-table th { position: sticky; top: 0; background: #121827; color: #94a3b8; font-weight: 600; z-index: 2; }
+  .asset-id-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700; color: #7dd3fc; }
+  .pose-pill { display: inline-block; padding: 1px 6px; border-radius: 5px; font-size: 10.5px; background: rgba(168,85,247,0.18); color: #e9d5ff; }
+  .va-in { width: 48px !important; padding: 2px 4px !important; text-align: center; font-size: 11px !important; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span class="live-dot"></span>
+    <span>🌸 V5.5 · 姿态流转树 × 连续情绪(V,A) × 三层调度直播台</span>
+    <span id="gpuPill" class="pill cyan">GPU 检测中</span>
+    <span id="ttsPill" class="pill gold">🎙️ IndexTTS-2</span>
+    <span id="llmPill" class="pill">🧠 导演加载中</span>
+    <span id="vaPill" class="pill mint">🌿 情绪 V=+0.14 A=-0.22</span>
+    <span id="posePill" class="pill purple">📖 READ_STORY · P_STORY_READ</span>
+  </div>
+  <div class="hdr-right">
+    <span id="wsPill" class="pill">连接中...</span>
+    <button class="mini-btn" onclick="location.reload()">🔄 刷新</button>
+    <a class="hdr-link" href="/stage?subs=1" target="_blank">🎬 纯净 OBS 舞台 (/stage)</a>
+  </div>
+</header>
+
+<main>
+  <div>
+    <div class="stage-wrap">
+      <video id="vidA" playsinline muted preload="auto" style="opacity:1; z-index:1;"></video>
+      <video id="vidB" playsinline muted preload="auto" style="opacity:0; z-index:2;"></video>
+
+      <div class="stage-top">
+        <div class="streamer-badge">
+          <span class="tag-live" id="resBadge">V5.5</span>
+          <div style="min-width:0;">
+            <div class="name" id="hostNameBadge">M01 苏知意 · 清纯鹅黄针织温柔邻家妹</div>
+            <div class="state-txt" id="stageStateTxt">装载 V5.5 姿态流转编号资产库...</div>
+          </div>
+        </div>
+        <div class="hud-metrics">
+          <div>大脑 / TTS: <strong id="mBrain">--</strong></div>
+          <div>H3 窗速: <strong id="mGen">--</strong></div>
+          <div>net_RTF: <strong id="mRtf">--</strong> | 队列: <strong id="mQueue">0</strong></div>
+        </div>
+      </div>
+
+      <div id="streamStrip" class="stream-strip">🎬 V5.5 姿态流转树已启动 · 等待首个 1K 编号切片就绪...</div>
+      <div id="vaStageBadge" class="va-badge-stage">🌿 松弛恬静 | V=+0.14 A=-0.22 | P_STORY_READ</div>
+      <div id="giftBanner" class="gift-banner"></div>
+      <div id="replyPin" class="reply-pin"><span id="replyPinTxt" class="reply-pin-inner"></span></div>
+      <div class="subtitle-bar" id="subtitleBar"><span class="subtitle-text" id="subtitleText"></span></div>
+
+      <div id="unmuteOverlay" class="unmute-overlay" onclick="enableAudio()">
+        <button class="unmute-btn">🔊 点击进入 V5.5 姿态流转直播间（开启苏知意原声）</button>
+        <div class="unmute-sub">0卡顿读故事主线 ⇄ 零瞬移姿态桥接 ⇄ 连续(V,A)情绪场 × IndexTTS-2 真人声 × 三层调度</div>
+      </div>
+    </div>
+
+    <div class="stage-footer">
+      <div class="row">
+        <button id="muteToggleBtn" class="mini-btn" onclick="toggleMute()">🔇 静音</button>
+        <button id="subToggleBtn" class="mini-btn active" onclick="toggleSubs()">💬 字幕: 开</button>
+        <button id="attentionToggleBtn" class="mini-btn mint-btn" onclick="toggleAttentionState()">💬 切镜头聊天</button>
+        <button class="mini-btn" onclick="cueNextIdle()">✨ 换姿态切片</button>
+        <button class="mini-btn" onclick="simulateNewcomer()">👋 新人进房</button>
+      </div>
+      <div class="row" style="width:100%;">
+        <span style="font-size:11.5px;color:#fde68a;font-weight:600;">🎭 番外剧场(0算力):</span>
+        <button class="mini-btn" style="border-color:rgba(251,191,36,0.45);background:rgba(251,191,36,0.11);color:#fde68a;" onclick="triggerEventUI('cat_visit')">🐱 小猫跳桌</button>
+        <button class="mini-btn" style="border-color:rgba(52,211,153,0.45);background:rgba(52,211,153,0.11);color:#a7f3d0;" onclick="triggerEventUI('tea_break')">🍵 喝热花茶</button>
+        <button class="mini-btn" style="border-color:rgba(56,189,248,0.45);background:rgba(56,189,248,0.11);color:#bae6fd;" onclick="triggerEventUI('journal_note')">✍️ 写手账</button>
+        <button class="mini-btn" style="border-color:rgba(168,85,247,0.45);background:rgba(168,85,247,0.13);color:#e9d5ff;" onclick="triggerEventUI('music_sway')">🎧 戴耳机听歌</button>
+        <button class="mini-btn" onclick="triggerEventUI('random')">🎲 随机番外</button>
+        <button class="mini-btn" style="border-color:rgba(255,77,121,0.5);background:rgba(255,77,121,0.14);color:#ffd1dc;" onclick="playNextBroadcastSegment()">🎙️ 播下段直播内容</button>
+      </div>
+      <div class="row">
+        <span id="libCountTxt" style="font-size:12px; color:var(--muted);">V5.5 编号库: 加载中...</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="controls-bar">
+      <div class="row">
+        <button class="mode-btn active" data-mode="emotional" onclick="setMode('emotional')">💕 情感陪聊</button>
+        <button class="mode-btn" data-mode="reading" onclick="setMode('reading')">📖 睡前读书</button>
+        <button class="mode-btn" data-mode="ecommerce" onclick="setMode('ecommerce')">🛍️ 电商带货</button>
+        <button class="mode-btn" data-mode="direct" onclick="setMode('direct')">✍️ 直输台词</button>
+        <button class="mode-btn" data-mode="director_raw" onclick="setMode('director_raw')" style="border-color:rgba(251,191,36,0.5);">🎬 导演直拍</button>
+      </div>
+      <div class="row">
+        <select id="roleSelect" class="select-sm" onchange="switchRoleUI()" style="max-width:235px;"></select>
+        <select id="voiceEngineSelect" class="select-sm" onchange="pushConfig()">
+          <option value="indextts2" selected>🎙️ IndexTTS-2 情感真人声 + 5帧流</option>
+          <option value="native_h3">💎 MiniMax H3 原生音画一体</option>
+        </select>
+        <select id="qualSelect" class="select-sm" onchange="pushConfig()">
+          <option value="2|448x576">🚀 448×576 · 2步极速</option>
+          <option value="2|512x640" selected>⚡ 512×640 · 2步实时流</option>
+          <option value="4|512x640">🎬 512×640 · 4步奶油流</option>
+          <option value="4|576x768">💎 576×768 · 4步768p</option>
+        </select>
+        <label class="toggle-lbl" title="开启后公域普通弹幕 60 秒节流（防乱聊省算力）；礼物/新人/预烤FAQ/神秘人/导演台随时直通">
+          <input id="restraintChk" type="checkbox" checked onchange="pushConfig(true)" />
+          <span id="restraintLbl">🌿 公域克制(60s)</span>
+        </label>
+        <label class="toggle-lbl" title="开启后把暖场待机切换为 0-GPU 1K 预烤直播内容主线（12段真人原声话题+自然呼吸停顿+自动穿插4大番外），弹幕礼物随时秒响应！">
+          <input id="broadcastShowChk" type="checkbox" onchange="onToggleBroadcastShow()" />
+          <span style="color:#ffd1dc;font-weight:600;">🎙️ 直播内容主线(0算力)</span>
+        </label>
+        <label class="toggle-lbl">
+          <input id="autoHostChk" type="checkbox" onchange="pushConfig()" />
+          <span>🔄 GPU实时暖场</span>
+        </label>
+        <select id="bookSelect" class="select-sm" onchange="pushConfig()" style="display:none;">
+          <option value="nightingale" selected>📖 安徒生《夜莺》</option>
+          <option value="lotus">📖 朱自清《荷塘月色》</option>
+          <option value="oz">📖 《绿野仙踪》</option>
+        </select>
+        <span id="genStatusPill" class="pill ok">就绪</span>
+      </div>
+    </div>
+
+    <div id="chatFeed" class="chat-feed"></div>
+
+    <div class="quick-bar">
+      <div class="chips" id="quickChips"></div>
+      <div class="chips">
+        <button class="chip faq-chip" onclick="sendActionCmd('你是谁呀？介绍一下自己吧')">⚡ FAQ:你是谁</button>
+        <button class="chip faq-chip" onclick="sendActionCmd('今天穿的这件鹅黄针织衫好好看！')">⚡ FAQ:夸穿搭</button>
+        <button class="chip faq-chip" onclick="sendActionCmd('晚上好呀我刚进来')">⚡ FAQ:打招呼</button>
+        <button class="chip faq-chip" onclick="sendActionCmd('有点失眠睡不着，念书陪我吧')">⚡ FAQ:失眠伴读</button>
+        <button class="chip" style="border-color:rgba(56,189,248,0.4);background:rgba(56,189,248,0.1);" onclick="sendActionCmd('给我比个心吧～')">💖 比心</button>
+        <button class="chip" style="border-color:rgba(56,189,248,0.4);background:rgba(56,189,248,0.1);" onclick="sendActionCmd('朝镜头挥挥手打个招呼吧')">👋 挥手</button>
+        <button class="chip" style="border-color:rgba(56,189,248,0.4);background:rgba(56,189,248,0.1);" onclick="sendActionCmd('乖乖喝口温水润润喉吧')">🥤 喝口水</button>
+        <button class="chip gift-chip" onclick="sendGift('🌹 玫瑰花')">🌹 送玫瑰(必回)</button>
+        <button class="chip gift-chip" onclick="sendGift('🚀 超级火箭')">🚀 刷火箭(高能)</button>
+      </div>
+    </div>
+
+    <div id="directorBar" style="display:none; padding:8px 14px; border-top:1px solid rgba(251,191,36,0.35); background:linear-gradient(135deg,rgba(245,158,11,0.10),rgba(236,72,153,0.08)); font-size:12px;">
+      <div class="row" style="margin-bottom:6px;">
+        <strong style="color:#fbbf24;">🎬 P0 导演直拍台（后台异步渲染 · 不打断直播主线）</strong>
+        <label style="display:inline-flex;align-items:center;gap:4px;">⏱️ 目标时长:
+          <select id="dirTargetSec" class="select-sm" onchange="pushConfig()">
+            <option value="5">⚡ 5秒 (单窗124f)</option>
+            <option value="10" selected>🎬 10秒 (2滑窗连拍)</option>
+            <option value="15">🎞️ 15秒 (3滑窗连拍)</option>
+            <option value="20">📽️ 20秒 (4滑窗长镜)</option>
+            <option value="30">🎥 30秒 (6滑窗长镜)</option>
+            <option value="0">🤖 按台词自动</option>
+          </select>
+        </label>
+        <label style="display:inline-flex;align-items:center;gap:4px;">🎞️ 步数:
+          <select id="dirSteps" class="select-sm" onchange="pushConfig()">
+            <option value="0" selected>跟随画质栏</option>
+            <option value="2">⚡ 2步极速</option>
+            <option value="4">💎 4步电影精拍</option>
+          </select>
+        </label>
+        <label class="toggle-lbl">
+          <input id="dirLoopBack" type="checkbox" onchange="pushConfig()" />
+          <span>🔁 首尾闭环(可入库)</span>
+        </label>
+      </div>
+      <div class="row">
+        <input id="dirSpeechInput" class="danmaku-input" style="padding:6px 10px;font-size:12.5px;" placeholder="🎙️ 可选配音台词（留空 = 纯画面多窗长镜头；填台词 = IndexTTS-2 情感配音对齐目标时长）" onkeydown="if(event.key==='Enter') sendDanmaku()" />
+      </div>
+    </div>
+
+    <div class="input-bar">
+      <button id="vipToggleBtn" class="mini-btn" onclick="toggleVipMode()" title="P1 神秘人金手指：无视公域60秒节流，100% 强制执行任意自定义动作！" style="white-space:nowrap;">👑 神秘人</button>
+      <input id="nickInput" class="nick-input" value="小宇" placeholder="昵称" />
+      <input id="danmakuInput" class="danmaku-input" placeholder="发弹幕聊天（命中预烤FAQ 0秒回复；点亮👑神秘人可无视节流直接指令任意动作）..." onkeydown="if(event.key==='Enter') sendDanmaku()" />
+      <button class="send-btn" onclick="sendDanmaku()">发送</button>
+    </div>
+
+    <details class="settings" id="assetRegistryDetails" ontoggle="if(this.open) loadAssetRegistryPanel()">
+      <summary id="assetRegSummary">🗂️ V5.5 资产编号库 & 姿态流转字段表（支持试播 / 在线调 V,A 参数）</summary>
+      <div class="row" style="margin-top:8px;">
+        <select id="assetGroupFilter" class="select-sm" onchange="renderAssetRegistryTable()">
+          <option value="ALL">全部资产</option>
+          <option value="PREBAKED_STORY">📖 预烤读故事 (M01-ST)</option>
+          <option value="STORY_IDLE">📖 伴读翻页 (M01-RD)</option>
+          <option value="TRANSITION">🔀 姿态过渡桥 (M01-TR)</option>
+          <option value="PREBAKED_FAQ">⚡ 0秒预烤FAQ (M01-FAQ)</option>
+          <option value="BROADCAST_SHOW">🎙️ 直播内容主线 (M01-LIVE)</option>
+          <option value="SPECIAL_EVENT">🐱 番外特殊事件 (M01-EV)</option>
+          <option value="S0_IDLE">🌿 S0基础/长发呆 (M01-S0)</option>
+          <option value="EXPR_8STATE">🎭 8态表情 (M01-EX)</option>
+          <option value="ACTION_PLATE">✨ 动作演出 (M01-AC)</option>
+          <option value="FALLBACK_TALK">💬 口型保底 (M01-FB)</option>
+          <option value="DIRECTOR_VAULT">🎬 导演金库 (M01-DIR)</option>
+        </select>
+        <input id="assetSearchInput" class="danmaku-input" style="padding:5px 8px;font-size:12px;" placeholder="搜索编号如 M01-TR / 标题 / 姿势..." oninput="renderAssetRegistryTable()" />
+        <button class="mini-btn" onclick="loadAssetRegistryPanel()">🔄 刷新编号库</button>
+      </div>
+      <div class="asset-table-wrap">
+        <table class="asset-table">
+          <thead>
+            <tr>
+              <th>编号 asset_id</th>
+              <th>标题</th>
+              <th>姿态流转</th>
+              <th>情绪 (V, A)</th>
+              <th>时长/音</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="assetTableBody"></tbody>
+        </table>
+      </div>
+    </details>
+
+    <details class="settings">
+      <summary>⚙️ 导演大脑设置（默认免费云端本地大模型 · 可选外部 API / 自定义睡前故事）</summary>
+      <div class="settings-grid">
+        <select id="brainMode" class="select-sm full" onchange="pushConfig()">
+          <option value="local" selected>🧠 云端本地大模型（零API费 · 独立灵魂记忆）</option>
+          <option value="api">🌐 外部 LLM API（DeepSeek / Qwen / OpenAI）</option>
+        </select>
+        <input id="apiBase" placeholder="Base URL (如 https://api.deepseek.com/v1)" />
+        <input id="apiModel" placeholder="Model (如 deepseek-chat)" />
+        <input id="apiKey" class="full" type="password" placeholder="可选：填入 API Key" />
+        <textarea id="customStory" class="full" rows="2" placeholder="可选：粘贴任意无版权睡前故事段落"></textarea>
+        <textarea id="customPersona" class="full" rows="2" placeholder="可选：本场临时人设补充"></textarea>
+        <button class="mini-btn full" onclick="pushConfig(true)">💾 保存设置</button>
+      </div>
+    </details>
+
+    <details class="settings" id="memDetails" ontoggle="if(this.open) loadMemoryPanel()">
+      <summary id="memSummaryTitle">🧠 当前角色独立灵魂档案 & 观众长期记忆库</summary>
+      <div class="settings-grid">
+        <textarea id="loreInput" class="full" rows="3" placeholder="正在读取当前角色灵魂卡..."></textarea>
+        <button class="mini-btn" onclick="saveLore()">💾 保存当前角色灵魂设定</button>
+        <button class="mini-btn" onclick="loadMemoryPanel()">🔄 刷新观众记忆</button>
+        <div id="memList" class="full" style="max-height:140px; overflow-y:auto; display:flex; flex-direction:column; gap:6px; font-size:12px; color:#cbd5e1;"></div>
+      </div>
+    </details>
+  </div>
+</main>
+
+<script>
+const QUICK_PROMPTS = {
+  emotional: [
+    "今天加班到好晚，感觉整个人都快散架了，能温柔安慰我几句吗？",
+    "刚吃完热腾腾的拉面回来找你聊天啦，你今晚心情怎么样？",
+    "今晚有点睡不着，陪我说会儿悄悄话好不好？"
+  ],
+  reading: ["继续给我读下一段《夜莺》吧", "这个声音听着太治愈了", "今晚有点失眠，讲个温柔的故事吧"],
+  ecommerce: ["160cm 100斤穿什么码？", "这件鹅黄针织衫面料舒服吗？", "多少钱，什么时候发货？"],
+  direct: [
+    "晚上好呀，辛苦一整天了吧？先深呼吸一下，今晚有我安安静静陪着你读故事呢。",
+    "哈哈你总算来啦，刚刚翻书还想着你今晚会不会来看我呢，快坐下歇会儿吧！"
+  ],
+  director_raw: [
+    "抱起一只毛茸茸的白色布偶猫放在怀里轻轻抚摸，笑着对镜头展示",
+    "优雅站起身退后半步，轻轻转一圈展示穿搭，再笑着挥挥手",
+    "双手在头顶比出一对可爱猫耳朵，俏皮歪头眨眼 | 喵～今天有乖乖想我吗？"
+  ]
+};
+
+const IDLE_DISSOLVE_MS = 340;
+const IDLE_PRE_TRIGGER_S = 0.36;
+
+let ws = null, mode = "emotional", audioUnlocked = false, muted = true, showSubs = true;
+let idleClips = [], staticBlobs = new Map(), liveBlobPool = [];
+let streamQueue = [];      // High-priority queue (transitions, instant FAQ, live stream chunks, director shots)
+let listeningCue = null;
+let currentClip = null, preloadedClip = null, isTransitioning = false;
+let lastIdleId = "", lastFamily = "", lastExprState = "neutral_calm", lastBridgeId = "";
+let activeDisplayName = "苏知意", activeRoleId = "M01_A05_sweet_butter_knit";
+let recentClipIds = [], lastPlayedTs = new Map();
+let measuredRtf = 0.85, hasSparkSm120 = false;
+
+// V5.5 Pose-Emotion State Machine + Atomic Jitter Buffer + Anti-Idle Lock
+let vaState = { valence: 0.14, arousal: -0.22, label_zh: "🌿 松弛恬静", macro_state: "READ_STORY", current_pose: "P_STORY_READ", last_event: "初始状态" };
+let currentPose = "P_STORY_READ";
+let targetMacroState = "READ_STORY";
+let storyCursor = 0, storyNeedBreather = false, lastSpecialEventTs = 0, lastSpecialEventKey = "";
+let broadcastShowMode = false, liveShowCursor = 0, liveShowNeedBreather = false, liveShowSegCount = 0;
+let registryCache = [];
+
+const SPECIAL_EVENT_SPECS = {
+  cat_visit: {
+    banner: "🐱 突发番外！小白猫悄悄跳上苏知意的书桌啦～",
+    pin: "🐱 突发番外：小白猫跳上书桌来听故事啦！",
+    log: "小白猫跳上书桌 → 13.7s原声惊喜撸猫 → 6.6s温柔撸猫 → 贴脸展示 → 乖巧跳下回正姿（5段零瞬移）",
+    poseTag: "P_DESK_FRONT → P_CAT_DESK → P_DESK_FRONT",
+    bridgeIntent: "gift_cue",
+    order: ["M01-EV-CAT-001", "M01-EV-CAT-005", "M01-EV-CAT-002", "M01-EV-CAT-003", "M01-EV-CAT-004"],
+  },
+  tea_break: {
+    banner: "🍵 深夜花茶番外！苏知意捧起一杯温热的桂花乌龙茶～",
+    pin: "🍵 番外小憩：桂花乌龙热花茶时光",
+    log: "捧起热花茶 → 轻吹热气小口品茗 → IndexTTS-2原声提醒多喝温水 → 轻放茶杯回正姿（4段零瞬移）",
+    poseTag: "P_DESK_FRONT → P_TEA_CUP → P_DESK_FRONT",
+    bridgeIntent: "comfort_cue",
+    order: ["M01-EV-TEA-001", "M01-EV-TEA-002", "M01-EV-TEA-003", "M01-EV-TEA-004"],
+  },
+  journal_note: {
+    banner: "✍️ 灵感手账番外！苏知意突然想到一句温柔的话赶紧记下来～",
+    pin: "✍️ 番外灵感：把今晚的安静时光记进晚安手账",
+    log: "忽然来灵感翻开手账 → 提笔轻写含笑思索 → IndexTTS-2原声分享手账 → 合本放回正姿（4段零瞬移）",
+    poseTag: "P_DESK_FRONT → P_JOURNAL_WRITE → P_DESK_FRONT",
+    bridgeIntent: "danmaku_cue",
+    order: ["M01-EV-JRN-001", "M01-EV-JRN-002", "M01-EV-JRN-003", "M01-EV-JRN-004"],
+  },
+  music_sway: {
+    banner: "🎧 治愈音乐番外！苏知意戴上奶白色头戴耳机沉浸听歌～",
+    pin: "🎧 番外听歌：戴上耳机飘进云朵里放松",
+    log: "戴上奶白耳机 → 闭眼轻晃沉浸听歌 → IndexTTS-2原声分享治愈前奏 → 摘耳机拢发回正姿（4段零瞬移）",
+    poseTag: "P_DESK_FRONT → P_HEADPHONE_VIBE → P_DESK_FRONT",
+    bridgeIntent: "welcome_cue",
+    order: ["M01-EV-MUS-001", "M01-EV-MUS-002", "M01-EV-MUS-003", "M01-EV-MUS-004"],
+  },
+};
+const stagedByReq = new Map();
+let activeStreamReqId = null, holdingStreamReqId = null, holdWatchdogTimer = null;
+let lastPinnedReqId = "";
+let roomToneCtx = null, roomToneGain = null;
+
+function ensureRoomTone() {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!roomToneCtx) {
+      roomToneCtx = new AC();
+      const sr = roomToneCtx.sampleRate;
+      const len = sr * 4;
+      const buf = roomToneCtx.createBuffer(1, len, sr);
+      const data = buf.getChannelData(0);
+      let last = 0;
+      for (let i = 0; i < len; i++) {
+        const white = Math.random() * 2 - 1;
+        last = (last + 0.03 * white) / 1.03;
+        data[i] = last * 1.8;
+      }
+      // Crossfade loop ends (100ms) for clickless infinite bed
+      const fade = Math.floor(sr * 0.1);
+      for (let i = 0; i < fade; i++) {
+        const k = i / fade;
+        data[i] = data[i] * k + data[len - fade + i] * (1 - k);
+      }
+      const src = roomToneCtx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      const filt = roomToneCtx.createBiquadFilter();
+      filt.type = "lowpass";
+      filt.frequency.value = 380;
+      roomToneGain = roomToneCtx.createGain();
+      roomToneGain.gain.value = 0;
+      src.connect(filt);
+      filt.connect(roomToneGain);
+      roomToneGain.connect(roomToneCtx.destination);
+      src.start();
+    }
+    if (roomToneCtx.state === "suspended") roomToneCtx.resume().catch(()=>{});
+    updateRoomToneGain();
+  } catch (e) {}
+}
+
+function updateRoomToneGain() {
+  if (!roomToneCtx || !roomToneGain) return;
+  const target = (!muted && audioUnlocked) ? 0.005 : 0.0; // -46 dB cozy room tone
+  try {
+    const t = roomToneCtx.currentTime;
+    roomToneGain.gain.cancelScheduledValues(t);
+    roomToneGain.gain.setTargetAtTime(target, t, 0.15);
+  } catch (e) {}
+}
+
+function resetStreamHoldState() {
+  activeStreamReqId = null;
+  holdingStreamReqId = null;
+  if (holdWatchdogTimer) { clearTimeout(holdWatchdogTimer); holdWatchdogTimer = null; }
+  try { vidA.playbackRate = 1.0; vidB.playbackRate = 1.0; } catch (e) {}
+}
+
+const vidA = document.getElementById("vidA"), vidB = document.getElementById("vidB");
+let activeEl = vidA, standbyEl = vidB;
+
+function hasStoryTree() {
+  return idleClips.some(c => c.macro_state === "READ_STORY" || c.start_pose === "P_STORY_READ");
+}
+
+function updateVAUI(snap, cdRem = null) {
+  if (snap) {
+    vaState = { ...vaState, ...snap };
+    const vStr = (vaState.valence >= 0 ? "+" : "") + Number(vaState.valence || 0).toFixed(2);
+    const aStr = (vaState.arousal >= 0 ? "+" : "") + Number(vaState.arousal || 0).toFixed(2);
+    document.getElementById("vaPill").textContent = `${vaState.label_zh || "🌿 情绪"} V=${vStr} A=${aStr}`;
+    document.getElementById("vaStageBadge").textContent = `${vaState.label_zh || "🌿"} | V=${vStr} A=${aStr} | ${currentPose}`;
+  }
+  const poseIcon = targetMacroState === "READ_STORY" ? "📖" : "💬";
+  document.getElementById("posePill").textContent = `${poseIcon} ${targetMacroState} · ${currentPose}`;
+  const abtn = document.getElementById("attentionToggleBtn");
+  if (abtn) {
+    if (!hasStoryTree()) {
+      abtn.textContent = "💬 镜头聊天态";
+      abtn.disabled = true;
+    } else {
+      abtn.disabled = false;
+      abtn.textContent = targetMacroState === "READ_STORY" ? "💬 切镜头聊天" : "📖 切回读故事";
+    }
+  }
+  if (cdRem !== null) {
+    const chk = document.getElementById("restraintChk");
+    const lbl = document.getElementById("restraintLbl");
+    if (chk && lbl) {
+      lbl.textContent = chk.checked ? (cdRem > 0 ? `🌿 公域克制(${cdRem}s)` : "🌿 公域克制(60s)") : "⚡ 全响应测试";
+    }
+  }
+}
+
+async function fetchToBlobUrl(url, isStatic = false) {
+  if (isStatic && staticBlobs.has(url)) return staticBlobs.get(url);
+  try {
+    const r = await fetch(url, { cache: "force-cache" });
+    if (!r.ok) return url;
+    const bUrl = URL.createObjectURL(await r.blob());
+    if (isStatic) staticBlobs.set(url, bUrl);
+    else {
+      liveBlobPool.push(bUrl);
+      while (liveBlobPool.length > 30) { try { URL.revokeObjectURL(liveBlobPool.shift()); } catch(e){} }
+    }
+    return bUrl;
+  } catch (e) { return url; }
+}
+
+async function prefetchIdleBlobs() {
+  let done = 0, total = idleClips.length;
+  const upd = () => {
+    const stCnt = idleClips.filter(x => x.plate_group === "PREBAKED_STORY").length;
+    const fqCnt = idleClips.filter(x => x.plate_group === "PREBAKED_FAQ").length;
+    const trCnt = idleClips.filter(x => x.plate_group === "TRANSITION").length;
+    document.getElementById("libCountTxt").textContent =
+      done >= total
+        ? `V5.5 库就绪: ${total}条 (📖${stCnt}故事 · 🔀${trCnt}过渡 · ⚡${fqCnt}FAQ)`
+        : `缓存 V5.5 资产: ${done}/${total}...`;
+  };
+  upd();
+  // Prioritize current macro_state + transitions + FAQs first for sub-1s startup!
+  const sorted = [...idleClips].sort((a, b) => {
+    const prio = x => {
+      if (targetMacroState === "READ_STORY" && (x.plate_group === "STORY_IDLE" || x.plate_group === "PREBAKED_STORY")) return 0;
+      if (x.plate_group === "TRANSITION") return 1;
+      if (x.plate_group === "PREBAKED_FAQ") return 2;
+      if (x.expr_state === "neutral_calm" || x.family === "lean_listen") return 3;
+      return 4;
+    };
+    return prio(a) - prio(b);
+  });
+  for (let i = 0; i < sorted.length; i += 4) {
+    const batch = sorted.slice(i, i + 4);
+    await Promise.all(batch.map(async (c) => {
+      c.blobUrl = await fetchToBlobUrl(c.url, true);
+      done++;
+      upd();
+      if (!currentClip) {
+        const first = pickNextClip();
+        if (first) playFirst(first);
+      }
+    }));
+  }
+}
+
+function assetToClip(c, kind = "idle", cue = null) {
+  return {
+    id: c.asset_id || c.id,
+    asset_id: c.asset_id || c.id,
+    url: c.blobUrl || c.url,
+    label: c.label || c.title_zh,
+    title_zh: c.title_zh || c.label,
+    family: c.family,
+    plate_group: c.plate_group || "S0_IDLE",
+    expr_state: c.expr_state || "neutral_calm",
+    expr_label: c.expr_label || "🌿 松弛无笑",
+    start_pose: c.start_pose || "P_DESK_FRONT",
+    end_pose: c.end_pose || "P_DESK_FRONT",
+    valence: c.valence ?? 0.1,
+    arousal: c.arousal ?? -0.15,
+    has_audio: !!c.has_audio,
+    kind,
+    speech: c.speech_text || "",
+    req_id: cue ? (cue.reqId || "") : "",
+    chunk_idx: -1, total_chunks: 0, is_final: true,
+    reply_to_user: cue ? (cue.user || "") : "",
+    reply_to_text: cue ? (cue.text || "") : "",
+  };
+}
+
+function pickBridgeClip(fromPose, toPose, intentHint = "") {
+  if (fromPose === toPose) return null;
+  const bridges = idleClips.filter(c => c.start_pose === fromPose && c.end_pose === toPose);
+  if (!bridges.length) return null;
+  const ready = bridges.filter(c => c.blobUrl);
+  let pool = ready.length ? ready : bridges;
+  if (pool.length > 1 && lastBridgeId) {
+    const fresh = pool.filter(c => (c.asset_id || c.id) !== lastBridgeId);
+    if (fresh.length) pool = fresh;
+  }
+  // V5.5 Multi-Emotion (V, A) + Intent-Aware Pose Bridge Sampler (never monotonous!)
+  const tv = Number(vaState.valence || 0.14);
+  const ta = Number(vaState.arousal || -0.22);
+  const scored = pool.map(c => {
+    const dist = Math.hypot((c.valence ?? 0.2) - tv, (c.arousal ?? 0.0) - ta);
+    let intentBoost = 1.0;
+    if (intentHint && c.trigger_intent === intentHint) intentBoost = 3.2;
+    else if (intentHint === "welcome_cue" && c.expr_state === "warm_smile") intentBoost = 1.6;
+    const w = ((c.weight || 1.0) * intentBoost) / (0.16 + dist * dist + dist * 0.40);
+    return { c, w };
+  }).sort((a, b) => b.w - a.w);
+  const topK = scored.slice(0, Math.min(4, scored.length));
+  const totalW = topK.reduce((s, x) => s + x.w, 0);
+  let r = Math.random() * totalW;
+  let picked = topK[0].c;
+  for (const x of topK) { r -= x.w; if (r <= 0) { picked = x.c; break; } }
+  lastBridgeId = picked.asset_id || picked.id;
+  return assetToClip(picked, "transition");
+}
+
+function isReplaceableIdle(clip) {
+  return !!(clip && ["idle", "story_idle", "story_read", "listen"].includes(clip.kind));
+}
+
+function getEffectiveTailPose() {
+  if (streamQueue.length > 0) return streamQueue[streamQueue.length - 1].end_pose || "P_DESK_FRONT";
+  if (preloadedClip) return preloadedClip.end_pose || currentPose;
+  return currentClip ? (currentClip.end_pose || currentPose) : currentPose;
+}
+
+function queuePoseTransition(wantPose, intentHint = "") {
+  if (!wantPose) return;
+  if (preloadedClip && isReplaceableIdle(preloadedClip) && !activeStreamReqId) {
+    preloadedClip = null;
+  }
+  const tailPose = getEffectiveTailPose();
+  if (tailPose === wantPose) {
+    if (!preloadedClip && !activeStreamReqId) preloadNext();
+    return;
+  }
+  const br = pickBridgeClip(tailPose, wantPose, intentHint);
+  if (br) {
+    streamQueue.push(br);
+    if (!preloadedClip && !activeStreamReqId) preloadNext();
+    updateQueueHud();
+  }
+}
+
+function enqueueWithPoseBridge(clipsArr, urgentSwap = false, intentHint = "") {
+  if (!clipsArr.length) return;
+  const firstClip = clipsArr[0];
+  const isStreamCont = (firstClip.kind === "stream" && firstClip.chunk_idx > 0);
+  // Drop replaceable non-essential preloaded clip BEFORE calculating tailPose to prevent duplicate bridges!
+  if (!isStreamCont && preloadedClip && isReplaceableIdle(preloadedClip) && !activeStreamReqId) {
+    preloadedClip = null;
+  }
+  const needPose = firstClip.start_pose || "P_DESK_FRONT";
+  const tailPose = getEffectiveTailPose();
+  const toPush = [];
+  if (!isStreamCont && tailPose !== needPose) {
+    const br = pickBridgeClip(tailPose, needPose, intentHint);
+    if (br) toPush.push(br);
+  }
+  toPush.push(...clipsArr);
+  streamQueue.push(...toPush);
+
+  // Zero-Jump Pose-Locked Handoff: NEVER cut mid-motion or mid-word!
+  // Only allow immediate swap if active clip is a silent idle near its locked start/end anchor.
+  const silentIdle = currentClip && (currentClip.kind === "idle" || currentClip.kind === "story_idle");
+  const nearAnchor = activeEl && isFinite(activeEl.duration) && activeEl.duration > 0 &&
+    (activeEl.currentTime <= 0.35 || (activeEl.duration - activeEl.currentTime) <= 0.85);
+  if (urgentSwap && !activeStreamReqId && silentIdle && nearAnchor && !isTransitioning &&
+      currentClip.start_pose === (toPush[0].start_pose || "P_DESK_FRONT") && streamQueue.length === toPush.length) {
+    swapImmediatelyTo(streamQueue.shift());
+  } else if (!preloadedClip) {
+    preloadNext();
+  }
+  updateQueueHud();
+}
+
+function computeTargetBuffer(clip, totalChunks) {
+  const tot = Math.max(1, Number(totalChunks || clip.total_chunks || 1));
+  if (tot <= 1) return 1;
+  const steps = Number(clip.steps || 2);
+  const rtf = Number(clip.net_rtf || measuredRtf || 0.85);
+  const dur = Number(clip.duration_s || 5.17);
+  if (steps <= 2 && rtf <= 0.90 && dur >= 4.8) return 1;
+  if (steps <= 2 && rtf <= 1.32) return Math.min(tot, 2);
+  return tot;
+}
+
+function flushStagedStream(reqId) {
+  const st = stagedByReq.get(reqId);
+  if (!st) return;
+  if (!st.released) {
+    const c0 = st.chunks.get(0);
+    if (!c0) return;
+    if (!st.targetBuf) st.targetBuf = computeTargetBuffer(c0, st.totalChunks);
+    let contiguous = 0;
+    while (st.chunks.has(contiguous)) contiguous++;
+    const hasFinalContiguous = contiguous > 0 && !!st.chunks.get(contiguous - 1).is_final;
+    if (contiguous < st.targetBuf && !hasFinalContiguous && !st.completed) return;
+    st.released = true;
+  }
+  const ready = [];
+  while (st.chunks.has(st.nextIdx)) {
+    ready.push(st.chunks.get(st.nextIdx));
+    st.chunks.delete(st.nextIdx);
+    st.nextIdx++;
+  }
+  if (!ready.length) return;
+
+  const lastEmitted = ready[ready.length - 1];
+  const reqFinished = !!(lastEmitted.is_final || (st.completed && st.chunks.size === 0));
+  if (reqFinished) stagedByReq.delete(reqId);
+
+  if (holdingStreamReqId === reqId) {
+    if (holdWatchdogTimer) { clearTimeout(holdWatchdogTimer); holdWatchdogTimer = null; }
+    holdingStreamReqId = null;
+    try { activeEl.playbackRate = 1.0; } catch (e) {}
+    streamQueue.unshift(...ready);
+    preloadedClip = null;
+    const next = streamQueue.shift();
+    if (next) {
+      preloadedClip = next;
+      standbyEl.src = next.url;
+      standbyEl.muted = muted;
+      standbyEl.oncanplay = () => { standbyEl.oncanplay = null; transitionToStandby(true); };
+      standbyEl.load();
+    }
+    updateQueueHud();
+    return;
+  }
+
+  enqueueWithPoseBridge(ready, ready[0].chunk_idx === 0);
+  if (activeStreamReqId === reqId && !preloadedClip) preloadNext();
+}
+
+function stageStreamChunk(clip) {
+  let st = stagedByReq.get(clip.req_id);
+  if (!st) {
+    st = { chunks: new Map(), nextIdx: 0, totalChunks: Math.max(1, clip.total_chunks || 1), targetBuf: 0, released: false, completed: false };
+    stagedByReq.set(clip.req_id, st);
+  }
+  st.totalChunks = Math.max(st.totalChunks, clip.total_chunks || 1);
+  if (clip.chunk_idx >= st.nextIdx) st.chunks.set(clip.chunk_idx, clip);
+  flushStagedStream(clip.req_id);
+}
+
+function handleStreamComplete(reqId) {
+  const st = stagedByReq.get(reqId);
+  if (st) {
+    st.completed = true;
+    flushStagedStream(reqId);
+    if (st.chunks.size === 0) stagedByReq.delete(reqId);
+  }
+  const hasQueued = streamQueue.some(c => c.kind === "stream" && c.req_id === reqId);
+  const hasPre = !!(preloadedClip && preloadedClip.kind === "stream" && preloadedClip.req_id === reqId);
+  if (activeStreamReqId === reqId && !hasQueued && !hasPre) {
+    const wasHolding = (holdingStreamReqId === reqId);
+    resetStreamHoldState();
+    if (wasHolding && !isTransitioning) transitionToStandby(false);
+    else if (!preloadedClip) preloadNext();
+  }
+}
+
+function sortStoriesBySeries(stories) {
+  // Play complete unabridged 《荷塘月色》 (12 ch) -> 《夜莺》 (6 ch) -> 《快乐王子》 (6 ch) in exact narrative order!
+  const rank = (c) => {
+    const ti = String(c.trigger_intent || "");
+    const mLotus = ti.match(/^story_lotus_(\d+)/);
+    if (mLotus) return 100 + Number(mLotus[1]);
+    const mCh = ti.match(/^story_ch(\d+)/);
+    if (mCh) return 200 + Number(mCh[1]);
+    const mPr = ti.match(/^story_prince_(\d+)/);
+    if (mPr) return 300 + Number(mPr[1]);
+    return 900;
+  };
+  return [...stories].sort((a, b) => rank(a) - rank(b) || (a.asset_id || "").localeCompare(b.asset_id || ""));
+}
+
+function pickStoryClip() {
+  const ready = idleClips.filter(c => c.blobUrl);
+  const pool = ready.length ? ready : idleClips;
+  const stories = sortStoriesBySeries(pool.filter(c => c.plate_group === "PREBAKED_STORY"));
+  const readIdles = pool.filter(c => c.plate_group === "STORY_IDLE" || (c.start_pose === "P_STORY_READ" && c.end_pose === "P_STORY_READ" && !c.has_audio));
+
+  if (stories.length && !storyNeedBreather) {
+    const p = stories[storyCursor % stories.length];
+    storyCursor++;
+    storyNeedBreather = readIdles.length > 0;
+    lastPlayedTs.set(p.asset_id, Date.now());
+    return assetToClip(p, "story_read");
+  }
+  storyNeedBreather = false;
+  if (readIdles.length) {
+    let cands = readIdles.filter(x => x.asset_id !== lastIdleId);
+    if (!cands.length) cands = readIdles;
+    const tv = Number(vaState.valence || 0.14), ta = Number(vaState.arousal || -0.22);
+    const scored = cands.map(c => ({ c, w: 1 / (0.20 + Math.hypot((c.valence ?? 0.15) - tv, (c.arousal ?? -0.25) - ta)) })).sort((a, b) => b.w - a.w);
+    const topK = scored.slice(0, Math.min(3, scored.length));
+    const p = topK[Math.floor(Math.random() * topK.length)].c;
+    lastIdleId = p.asset_id;
+    lastPlayedTs.set(p.asset_id, Date.now());
+    return assetToClip(p, "story_idle");
+  }
+  return null;
+}
+
+function pickNextBroadcastShowClip() {
+  const ready = idleClips.filter(c => c.blobUrl);
+  const pool = ready.length ? ready : idleClips;
+  const shows = pool.filter(c => c.plate_group === "BROADCAST_SHOW").sort((a, b) => (a.asset_id || "").localeCompare(b.asset_id || ""));
+  if (!shows.length) return null;
+  const p = shows[liveShowCursor % shows.length];
+  liveShowCursor++;
+  liveShowSegCount++;
+  liveShowNeedBreather = true;
+  lastPlayedTs.set(p.asset_id, Date.now());
+  return assetToClip(p, "broadcast_show");
+}
+
+function playNextBroadcastSegment() {
+  const c = pickNextBroadcastShowClip();
+  if (!c) { addMsg("sys", "", "⚠️ 当前角色暂未装配直播内容主线切片"); return; }
+  targetMacroState = "CHAT_READY";
+  enqueueWithPoseBridge([c], true, "welcome_cue");
+  addMsg("faq", `${activeDisplayName} · 🎙️ 直播内容主线`, c.speech || c.title_zh, [`编号: ${c.asset_id}`, "0 GPU 1K原声"]);
+}
+
+function onToggleBroadcastShow() {
+  broadcastShowMode = !!document.getElementById("broadcastShowChk")?.checked;
+  if (broadcastShowMode) {
+    targetMacroState = "CHAT_READY";
+    liveShowNeedBreather = false;
+    addMsg("sys", "", "🎙️ 已开启【直播内容主线(0算力)】：苏知意将按节目单播报 12 段 1K 原声暖场互动内容，段间自然呼吸停顿，并自动穿插 4 大番外剧场（弹幕/礼物随时打断响应）！");
+    playNextBroadcastSegment();
+  } else {
+    addMsg("sys", "", "📖 已关闭【直播内容主线】，恢复正常待机/自动回伴读节奏。");
+  }
+  pushConfig(false);
+}
+
+function pickChatVAClip(preferListen = false) {
+  const ready = idleClips.filter(c => c.blobUrl);
+  const pool = (ready.length ? ready : idleClips).filter(c =>
+    (c.start_pose || "P_DESK_FRONT") === "P_DESK_FRONT" &&
+    (c.end_pose || "P_DESK_FRONT") === "P_DESK_FRONT" &&
+    !c.has_audio && c.plate_group !== "TRANSITION" && c.plate_group !== "STORY_IDLE" && c.plate_group !== "SPECIAL_EVENT" && c.plate_group !== "BROADCAST_SHOW"
+  );
+  if (!pool.length) return null;
+
+  // Live Broadcast Show Mode (0-GPU Voiced Rundown + Natural Breathers + Periodic Special Events!)
+  if (broadcastShowMode && !preferListen && !listeningCue) {
+    if (!liveShowNeedBreather) {
+      // Every 4 show segments, weave in a fresh non-repeating Special Event Theater arc!
+      if (liveShowSegCount > 0 && liveShowSegCount % 4 === 0 && (Date.now() - lastSpecialEventTs) > 90000) {
+        const availEvs = Object.keys(SPECIAL_EVENT_SPECS).filter(k =>
+          k !== lastSpecialEventKey && idleClips.some(x => x.asset_id === SPECIAL_EVENT_SPECS[k].order[0])
+        );
+        if (availEvs.length) {
+          const chosen = availEvs[Math.floor(Math.random() * availEvs.length)];
+          liveShowNeedBreather = true;
+          setTimeout(() => playSpecialEvent(chosen), 40);
+          return null;
+        }
+      }
+      const sh = pickNextBroadcastShowClip();
+      if (sh) return sh;
+    } else {
+      liveShowNeedBreather = false; // Play 1 natural silent breathing/curious/daydream clip between voiced segments!
+    }
+  }
+
+  // Autonomous Background Special Event Director: organically triggers a non-repeating Special Event during calm idle (cooldown >= 7 min, 5% per idle turn)
+  if (!preferListen && !listeningCue && (Date.now() - lastSpecialEventTs) > 420000 && Math.random() < 0.05) {
+    const availEvs = Object.keys(SPECIAL_EVENT_SPECS).filter(k =>
+      k !== lastSpecialEventKey && idleClips.some(x => x.asset_id === SPECIAL_EVENT_SPECS[k].order[0])
+    );
+    if (availEvs.length) {
+      const chosen = availEvs[Math.floor(Math.random() * availEvs.length)];
+      setTimeout(() => playSpecialEvent(chosen), 60);
+    }
+  }
+
+  const remember = (p) => {
+    lastIdleId = p.asset_id || p.id;
+    lastFamily = p.family;
+    lastExprState = p.expr_state || "neutral_calm";
+    lastPlayedTs.set(lastIdleId, Date.now());
+    recentClipIds.push(lastIdleId);
+    const cap = Math.min(10, Math.max(4, Math.floor(pool.length * 0.42)));
+    while (recentClipIds.length > cap) recentClipIds.shift();
+  };
+
+  if (preferListen) {
+    const isGift = !!(listeningCue && listeningCue.isGift);
+    const listeners = pool.filter(c =>
+      isGift
+        ? (c.expr_state === "surprised_wow" || c.family === "gift_heart" || c.trigger_intent === "gift_cue")
+        : (c.family === "lean_listen" || c.expr_state === "curious_focus" || c.trigger_intent === "listen_cue")
+    );
+    if (listeners.length) {
+      let cands = listeners.filter(x => (x.asset_id || x.id) !== lastIdleId);
+      if (!cands.length) cands = listeners;
+      const p = cands[Math.floor(Math.random() * cands.length)];
+      remember(p);
+      return assetToClip(p, "listen", listeningCue);
+    }
+  }
+
+  // V5.5 Continuous (V, A) Distance Scorer + Cooldown + Anti-AI-Smile Guard!
+  const now = Date.now();
+  let cands = pool.filter(c => {
+    const aid = c.asset_id || c.id;
+    if (recentClipIds.includes(aid)) return false;
+    if (c.family === lastFamily) return false;
+    if (lastExprState === "warm_smile" && c.expr_state === "warm_smile") return false;
+    const cdMs = (c.cooldown_s || 18) * 1000;
+    if (lastPlayedTs.has(aid) && (now - lastPlayedTs.get(aid)) < cdMs) return false;
+    return true;
+  });
+  if (!cands.length) cands = pool.filter(c => !recentClipIds.includes(c.asset_id || c.id) && c.family !== lastFamily);
+  if (!cands.length) cands = pool.filter(c => (c.asset_id || c.id) !== lastIdleId);
+  if (!cands.length) cands = pool;
+
+  const targetV = Number(vaState.valence || 0.14);
+  const targetA = Number(vaState.arousal || -0.22);
+  const scored = cands.map(c => {
+    const dist = Math.hypot((c.valence ?? 0.1) - targetV, (c.arousal ?? -0.15) - targetA);
+    const w = (c.weight || 1.0) / (0.18 + dist * dist + dist * 0.45);
+    return { c, w };
+  });
+  scored.sort((a, b) => b.w - a.w);
+  const topK = scored.slice(0, Math.min(8, scored.length));
+  const totalW = topK.reduce((s, x) => s + x.w, 0);
+  let r = Math.random() * totalW;
+  let picked = topK[0].c;
+  for (const item of topK) { r -= item.w; if (r <= 0) { picked = item.c; break; } }
+  remember(picked);
+  return assetToClip(picked, "idle");
+}
+
+function pickNextClip() {
+  // Hard Anti-Idle-Insertion Lock: while inside a multi-chunk stream, ONLY accept the next chunk of the same req_id!
+  if (activeStreamReqId) {
+    const idx = streamQueue.findIndex(c => c.kind === "stream" && c.req_id === activeStreamReqId);
+    if (idx >= 0) return streamQueue.splice(idx, 1)[0];
+    return null;
+  }
+  if (streamQueue.length > 0) return streamQueue.shift();
+
+  // Pose-Locked Bridge: never teleport between P_STORY_READ and P_DESK_FRONT!
+  const desiredPose = (targetMacroState === "READ_STORY" && hasStoryTree() && !listeningCue) ? "P_STORY_READ" : "P_DESK_FRONT";
+  if (currentPose !== desiredPose) {
+    const br = pickBridgeClip(currentPose, desiredPose);
+    if (br) return br;
+  }
+
+  if (desiredPose === "P_STORY_READ") {
+    const sc = pickStoryClip();
+    if (sc) return sc;
+  }
+  return pickChatVAClip(!!listeningCue);
+}
+
+function isSameStreamContinuation(prevClip, nextClip) {
+  return !!(
+    prevClip && nextClip &&
+    prevClip.kind === "stream" && nextClip.kind === "stream" &&
+    prevClip.req_id && prevClip.req_id === nextClip.req_id &&
+    nextClip.chunk_idx > prevClip.chunk_idx
+  );
+}
+
+function preloadNext() {
+  if (preloadedClip) return;
+  const next = pickNextClip();
+  if (!next) return;
+  preloadedClip = next;
+  standbyEl.style.transition = "none";
+  standbyEl.style.opacity = "0";
+  standbyEl.style.zIndex = "2";
+  standbyEl.src = next.url;
+  standbyEl.muted = muted;
+  standbyEl.volume = 0;
+  standbyEl.load();
+  updateQueueHud();
+}
+
+function updateActiveStreamLock(clip) {
+  if (clip && clip.kind === "stream" && !clip.is_final) {
+    activeStreamReqId = clip.req_id || null;
+    holdingStreamReqId = null;
+    if (holdWatchdogTimer) { clearTimeout(holdWatchdogTimer); holdWatchdogTimer = null; }
+  } else {
+    resetStreamHoldState();
+  }
+}
+
+function playFirst(clip) {
+  currentClip = clip;
+  currentPose = clip.end_pose || currentPose;
+  updateActiveStreamLock(clip);
+  activeEl.style.transition = "none"; activeEl.style.zIndex = "1"; activeEl.style.opacity = "1";
+  activeEl.src = clip.url; activeEl.muted = muted; activeEl.volume = 1; activeEl.playbackRate = 1.0; activeEl.load();
+  const p = activeEl.play();
+  if (p && p.catch) p.catch(() => { muted = true; activeEl.muted = true; vidA.muted = true; vidB.muted = true; activeEl.play().catch(()=>{}); });
+  applyClipMeta(clip);
+  preloadedClip = null;
+  preloadNext();
+}
+
+function swapImmediatelyTo(clip) {
+  if (!clip || isTransitioning) return;
+  preloadedClip = clip;
+  standbyEl.src = clip.url; standbyEl.muted = muted;
+  standbyEl.oncanplaythrough = () => { standbyEl.oncanplaythrough = null; transitionToStandby(false); };
+  standbyEl.load();
+}
+
+function fadeAudio(outEl, inEl, ms) {
+  if (muted) return;
+  const steps = 10, dt = ms / steps; let i = 0;
+  const iv = setInterval(() => {
+    i++; const p = Math.min(1, i / steps);
+    try { inEl.volume = p; outEl.volume = Math.max(0, 1 - p); } catch(e){}
+    if (i >= steps) clearInterval(iv);
+  }, dt);
+}
+
+async function transitionToStandby(hardCutOverride = null) {
+  if (isTransitioning) return;
+  if (!preloadedClip) {
+    const next = pickNextClip();
+    if (!next) {
+      if (activeStreamReqId) return; // Hold frame cleanly until next chunk arrives!
+      if (currentClip) { activeEl.currentTime = 0; activeEl.play().catch(()=>{}); }
+      return;
+    }
+    preloadedClip = next; standbyEl.src = next.url; standbyEl.load();
+  }
+  const next = preloadedClip; preloadedClip = null;
+  const hardCut = (hardCutOverride !== null) ? hardCutOverride : isSameStreamContinuation(currentClip, next);
+  isTransitioning = true;
+  const outgoing = activeEl, incoming = standbyEl;
+
+  if (hardCut) {
+    incoming.style.transition = "none"; incoming.style.zIndex = "3"; incoming.style.opacity = "1";
+    incoming.muted = muted; incoming.volume = 1; incoming.playbackRate = 1.0; incoming.currentTime = 0;
+    try { await incoming.play(); } catch (e) {}
+    try { outgoing.pause(); outgoing.volume = 0; outgoing.playbackRate = 1.0; } catch (e) {}
+    outgoing.style.transition = "none"; outgoing.style.zIndex = "1"; outgoing.style.opacity = "0";
+    incoming.style.zIndex = "1";
+    activeEl = incoming; standbyEl = outgoing;
+    currentClip = next;
+    currentPose = next.end_pose || currentPose;
+    updateActiveStreamLock(next);
+    applyClipMeta(next);
+    isTransitioning = false;
+    preloadNext();
+  } else {
+    outgoing.style.transition = "none"; outgoing.style.zIndex = "1"; outgoing.style.opacity = "1";
+    incoming.style.transition = "none"; incoming.style.zIndex = "2"; incoming.style.opacity = "0";
+    incoming.muted = muted; incoming.volume = 0; incoming.playbackRate = 1.0; incoming.currentTime = 0;
+    try { await incoming.play(); } catch (e) {}
+    void incoming.offsetWidth;
+    incoming.style.transition = `opacity ${IDLE_DISSOLVE_MS}ms cubic-bezier(0.4, 0, 0.2, 1)`;
+    incoming.style.opacity = "1";
+    fadeAudio(outgoing, incoming, Math.min(260, IDLE_DISSOLVE_MS));
+    currentClip = next;
+    currentPose = next.end_pose || currentPose;
+    updateActiveStreamLock(next);
+    applyClipMeta(next);
+    setTimeout(() => {
+      incoming.style.transition = "none"; incoming.style.zIndex = "1"; incoming.style.opacity = "1"; incoming.volume = 1;
+      outgoing.style.transition = "none"; outgoing.style.zIndex = "2"; outgoing.style.opacity = "0";
+      try { outgoing.pause(); outgoing.volume = 0; outgoing.playbackRate = 1.0; } catch (e) {}
+      activeEl = incoming; standbyEl = outgoing;
+      isTransitioning = false;
+      preloadNext();
+    }, IDLE_DISSOLVE_MS + 30);
+  }
+}
+
+function applyClipMeta(clip) {
+  document.getElementById("subtitleText").textContent = clip.chunk_speech || clip.speech || "";
+  const st = document.getElementById("stageStateTxt");
+  const strip = document.getElementById("streamStrip");
+  const pin = document.getElementById("replyPin"), pinTxt = document.getElementById("replyPinTxt");
+  const aid = clip.asset_id || clip.id || "";
+  const poseTag = `${clip.start_pose || "P_DESK_FRONT"} → ${clip.end_pose || "P_DESK_FRONT"}`;
+
+  if (clip.kind === "stream") {
+    const veTag = clip.voice_engine === "indextts2" ? "🎙️ IndexTTS-2 + 5帧流" : "💎 原生 H3";
+    st.textContent = `${veTag} · 窗 ${clip.chunk_idx + 1}/${clip.total_chunks}`;
+    strip.textContent = `🔥 [${clip.tier || "LIVE"}] ${veTag} | ${clip.resolution || ""} | net_RTF=${clip.net_rtf}`;
+    if (clip.reply_to_text) {
+      if (clip.req_id !== lastPinnedReqId || !pin.classList.contains("show")) {
+        lastPinnedReqId = clip.req_id || "";
+        pinTxt.textContent = clip.reply_to_user ? `🎯 回应 @${clip.reply_to_user}：「${clip.reply_to_text}」` : clip.reply_to_text;
+        pin.classList.add("show");
+      }
+    } else { lastPinnedReqId = ""; pin.classList.remove("show"); }
+  } else if (clip.kind === "instant_faq") {
+    lastPinnedReqId = clip.req_id || "";
+    st.textContent = `⚡ 0秒预烤FAQ [${aid}] · ${clip.title_zh || ""}`;
+    strip.textContent = `⚡ 0-GPU 预烤直出 [${aid}] | ${poseTag} | IndexTTS-2 原声`;
+    pinTxt.textContent = `⚡ 0秒回应 @${clip.reply_to_user || "观众"}：「${clip.reply_to_text || ""}」`;
+    pin.classList.add("show");
+  } else if (clip.kind === "broadcast_show") {
+    lastPinnedReqId = "";
+    st.textContent = `🎙️ 直播内容主线 [${aid}] · ${clip.title_zh || ""}`;
+    strip.textContent = `🎙️ 0-GPU 1K直播内容 [${aid}] ${clip.title_zh || ""} | IndexTTS-2 原声`;
+    pin.classList.remove("show");
+  } else if (clip.kind === "special_event") {
+    lastPinnedReqId = "";
+    st.textContent = `🎭 番外剧场 [${aid}] · ${clip.title_zh || ""}`;
+    strip.textContent = `🎭 番外支线 [${aid}] ${clip.title_zh || ""} | ${poseTag}`;
+    pinTxt.textContent = clip.event_pin || "🎭 突发番外剧场进行中...";
+    pin.classList.add("show");
+  } else if (clip.kind === "transition") {
+    lastPinnedReqId = "";
+    st.textContent = `🔀 姿态桥接 [${aid}] · ${poseTag}`;
+    strip.textContent = `🔀 零瞬移姿态流转 [${aid}] ${clip.title_zh || ""} (${poseTag})`;
+    pin.classList.remove("show");
+  } else if (clip.kind === "story_read") {
+    lastPinnedReqId = "";
+    st.textContent = `📖 0算力伴读 [${aid}] · ${clip.title_zh || "睡前故事"}`;
+    strip.textContent = `📖 1K预烤故事 [${aid}] ${clip.title_zh || ""} | ${poseTag} | 0 GPU 算力`;
+    pin.classList.remove("show");
+  } else if (clip.kind === "story_idle") {
+    st.textContent = `📖 伴读翻页 [${aid}] · ${clip.title_zh || ""}`;
+    strip.textContent = `📖 伴读姿态待机 [${aid}] | ${poseTag}`;
+    pin.classList.remove("show");
+  } else if (clip.kind === "listen") {
+    st.textContent = `👀 倾听弹幕 [${aid}]（0秒切入）...`;
+    strip.textContent = `👀 1K倾听 [${aid}] ${clip.title_zh || ""} · 后台正在实时渲染回应`;
+    if (clip.reply_to_text) {
+      pinTxt.textContent = `👀 正在听 @${clip.reply_to_user}：「${clip.reply_to_text}」`;
+      pin.classList.add("show");
+    }
+  } else {
+    st.textContent = `[${aid}] ${clip.expr_label || ""} · ${clip.title_zh || ""}`;
+    strip.textContent = `🎭 连续(V,A)采样 [${aid}] ${clip.title_zh || ""} | V=${clip.valence} A=${clip.arousal} | ${poseTag}`;
+    pin.classList.remove("show");
+  }
+  updateVAUI(null);
+  updateQueueHud();
+}
+
+function updateQueueHud() { document.getElementById("mQueue").textContent = streamQueue.length; }
+
+function cueNextIdle() {
+  const c = pickNextClip();
+  if (c) swapImmediatelyTo(c);
+}
+
+async function toggleAttentionState() {
+  const nextState = (targetMacroState === "READ_STORY") ? "CHAT_READY" : "READ_STORY";
+  try {
+    await fetch("/api/attention", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({ macro_state: nextState }) });
+  } catch (e) {}
+}
+
+async function triggerEventUI(eventKey = "random") {
+  try {
+    await fetch("/api/trigger_event", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({ event: eventKey }) });
+  } catch (e) {
+    playSpecialEvent(eventKey === "random" ? "cat_visit" : eventKey);
+  }
+}
+
+async function playSpecialEvent(eventName) {
+  let key = eventName;
+  if (key === "random" || !SPECIAL_EVENT_SPECS[key]) {
+    const ks = Object.keys(SPECIAL_EVENT_SPECS).filter(k => k !== lastSpecialEventKey);
+    key = ks[Math.floor(Math.random() * ks.length)] || "cat_visit";
+  }
+  const spec = SPECIAL_EVENT_SPECS[key];
+  const found = spec.order.map(id => idleClips.find(x => (x.asset_id || x.id) === id)).filter(Boolean);
+  if (!found.length) {
+    addMsg("sys", "", `⚠️ 当前角色暂未装配番外 [${key}] 资产`);
+    return;
+  }
+  lastSpecialEventTs = Date.now();
+  lastSpecialEventKey = key;
+  targetMacroState = "CHAT_READY";
+  await Promise.all(found.map(async c => { if (!c.blobUrl) c.blobUrl = await fetchToBlobUrl(c.url, true); }));
+  const seq = found.map(c => { const cl = assetToClip(c, "special_event"); cl.event_pin = spec.pin; return cl; });
+  enqueueWithPoseBridge(seq, true, spec.bridgeIntent || "gift_cue");
+  flashGift(spec.banner);
+  addMsg("faq", `${activeDisplayName} · 🎭 番外剧场`, spec.log, [spec.poseTag, "0 GPU 高品质番外"]);
+}
+
+async function simulateNewcomer() {
+  const pool = ["星河漫步", "晚风清茶", "晴空小鹿", "北城微光", "橘子汽水"];
+  const who = pool[Math.floor(Math.random() * pool.length)];
+  try {
+    await fetch("/api/viewer_join", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({ user: who }) });
+  } catch (e) {}
+}
+
+[vidA, vidB].forEach(el => {
+  el.preservesPitch = true;
+  el.addEventListener("timeupdate", () => {
+    if (el !== activeEl || isTransitioning || !el.duration || !isFinite(el.duration)) return;
+    const rem = el.duration - el.currentTime;
+    if (activeStreamReqId && !preloadedClip) {
+      preloadNext();
+    }
+    const nextIsStreamCont = isSameStreamContinuation(currentClip, preloadedClip);
+    if (nextIsStreamCont) {
+      if (el.playbackRate !== 1.0) el.playbackRate = 1.0;
+      if (rem <= 0.04 && standbyEl.readyState >= 2) transitionToStandby(true);
+    } else if (activeStreamReqId && !preloadedClip) {
+      // Softly stretch final 0.55s if next chunk is still downloading/rendering (prevents idle splice!)
+      if (rem <= 0.55 && el.playbackRate > 0.85) el.playbackRate = 0.82;
+    } else {
+      if (el.playbackRate !== 1.0) el.playbackRate = 1.0;
+      if (rem <= IDLE_PRE_TRIGGER_S && preloadedClip && standbyEl.readyState >= 2) transitionToStandby(false);
+    }
+  });
+  el.addEventListener("ended", () => {
+    if (el !== activeEl || isTransitioning) return;
+    if (activeStreamReqId) {
+      if (!preloadedClip) preloadNext();
+      if (isSameStreamContinuation(currentClip, preloadedClip)) {
+        transitionToStandby(true);
+        return;
+      }
+      // Hold final frame cleanly instead of inserting an idle clip between chunks!
+      holdingStreamReqId = activeStreamReqId;
+      if (holdWatchdogTimer) clearTimeout(holdWatchdogTimer);
+      holdWatchdogTimer = setTimeout(() => {
+        if (holdingStreamReqId) {
+          resetStreamHoldState();
+          if (!isTransitioning) transitionToStandby(false);
+        }
+      }, 6500);
+      return;
+    }
+    transitionToStandby();
+  });
+});
+
+function enableAudio() {
+  audioUnlocked = true; muted = false; vidA.muted = false; vidB.muted = false;
+  vidA.volume = (activeEl === vidA) ? 1 : 0; vidB.volume = (activeEl === vidB) ? 1 : 0;
+  document.getElementById("unmuteOverlay").classList.add("hidden");
+  document.getElementById("muteToggleBtn").textContent = "🔊 原声: 开";
+  ensureRoomTone();
+  if (activeEl.src) activeEl.play().catch(()=>{});
+}
+function toggleMute() {
+  if (!audioUnlocked) return enableAudio();
+  muted = !muted; vidA.muted = muted; vidB.muted = muted;
+  updateRoomToneGain();
+  document.getElementById("muteToggleBtn").textContent = muted ? "🔇 原声: 关" : "🔊 原声: 开";
+}
+function toggleSubs() {
+  showSubs = !showSubs;
+  document.getElementById("subToggleBtn").textContent = showSubs ? "💬 字幕: 开" : "💬 字幕: 关";
+  document.getElementById("subToggleBtn").classList.toggle("active", showSubs);
+  document.getElementById("subtitleBar").style.display = showSubs ? "block" : "none";
+}
+function escapeHtml(s) { return String(s || "").replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[m])); }
+function addMsg(kind, who, text, tags = [], saveReqId = "") {
+  const feed = document.getElementById("chatFeed"), div = document.createElement("div");
+  div.className = `msg ${kind}`; const t = new Date().toLocaleTimeString("zh-CN", {hour12:false});
+  if (kind === "sys") div.textContent = `[${t}] ${text}`;
+  else {
+    const saveBtn = saveReqId ? `<button class="dtag" style="cursor:pointer;border:1px solid rgba(56,189,248,0.45);background:rgba(56,189,248,0.14);color:#7dd3fc;" onclick="saveToVault('${escapeHtml(saveReqId)}', this)">💾 收入编号金库</button>` : "";
+    const tagHtml = (tags.length || saveBtn) ? `<div class="director-tags">${tags.map(x => `<span class="dtag">${escapeHtml(x)}</span>`).join("")}${saveBtn}</div>` : "";
+    div.innerHTML = `<div class="msg-head"><span class="who">${escapeHtml(who)}</span><span>${t}</span></div><div>${escapeHtml(text)}</div>${tagHtml}`;
+  }
+  feed.appendChild(div); feed.scrollTop = feed.scrollHeight;
+}
+function flashGift(text) { const b = document.getElementById("giftBanner"); b.textContent = text; b.classList.add("show"); clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove("show"), 3800); }
+function renderQuickChips() {
+  const box = document.getElementById("quickChips"); box.innerHTML = "";
+  (QUICK_PROMPTS[mode] || []).forEach(txt => {
+    const b = document.createElement("button"); b.className = "chip"; b.textContent = txt;
+    b.onclick = () => { document.getElementById("danmakuInput").value = txt; sendDanmaku(); };
+    box.appendChild(b);
+  });
+}
+function setMode(m) {
+  mode = m;
+  document.querySelectorAll(".mode-btn").forEach(b => b.classList.toggle("active", b.dataset.mode === m));
+  document.getElementById("bookSelect").style.display = (m === "reading") ? "inline-block" : "none";
+  const db = document.getElementById("directorBar");
+  if (db) db.style.display = (m === "director_raw") ? "block" : "none";
+  const inp = document.getElementById("danmakuInput");
+  if (m === "director_raw") inp.placeholder = "🎬 P0导演直拍（后台异步渲染不打断主线，中英文动作皆可）...";
+  else if (m === "direct") inp.placeholder = "✍️ 直输台词模式：输入什么，苏知意就原封不动用真人声说出来...";
+  else inp.placeholder = "发弹幕聊天（命中预烤FAQ 0秒回复；点亮👑神秘人可无视节流直接指令任意动作）...";
+  renderQuickChips(); pushConfig();
+}
+function pushConfig(notify = false) {
+  const [stepsStr, res] = document.getElementById("qualSelect").value.split("|");
+  const [w, h] = res.split("x").map(Number);
+  const restraintOn = !!document.getElementById("restraintChk")?.checked;
+  const payload = {
+    type: "config",
+    mode,
+    voice_engine: document.getElementById("voiceEngineSelect").value,
+    width: w, height: h, steps: Number(stepsStr),
+    book_id: document.getElementById("bookSelect").value,
+    custom_story: document.getElementById("customStory").value.trim(),
+    auto_host: document.getElementById("autoHostChk").checked,
+    broadcast_show_mode: !!document.getElementById("broadcastShowChk")?.checked,
+    restraint_mode: restraintOn,
+    brain_mode: document.getElementById("brainMode").value,
+    api_base: document.getElementById("apiBase").value.trim(),
+    api_model: document.getElementById("apiModel").value.trim(),
+    api_key: document.getElementById("apiKey").value.trim(),
+    custom_persona: document.getElementById("customPersona").value.trim(),
+    director_target_sec: Number(document.getElementById("dirTargetSec")?.value || 10),
+    director_steps: Number(document.getElementById("dirSteps")?.value || 0),
+    director_loop_back: !!document.getElementById("dirLoopBack")?.checked,
+  };
+  document.getElementById("resBadge").textContent = `${w}×${h}·${stepsStr}S`;
+  updateVAUI(null, restraintOn ? 0 : 0);
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify(payload));
+  if (notify) addMsg("sys", "", `💾 已更新 V5.5 设置: ${w}×${h} ${stepsStr}-step | 公域克制=${restraintOn ? "开(60s节流)" : "关(全响应测试)"}`);
+}
+function sendDanmaku() {
+  const inp = document.getElementById("danmakuInput"), text = inp.value.trim(); if (!text) return;
+  const user = document.getElementById("nickInput").value.trim() || "小宇"; inp.value = "";
+  const msg = { type: "danmaku", user, text, mode };
+  if (mode === "director_raw") {
+    msg.target_sec = Number(document.getElementById("dirTargetSec")?.value || 10);
+    msg.dir_steps = Number(document.getElementById("dirSteps")?.value || 0);
+    msg.loop_back = !!document.getElementById("dirLoopBack")?.checked;
+    const spEl = document.getElementById("dirSpeechInput");
+    if (spEl && spEl.value.trim()) { msg.dir_speech = spEl.value.trim(); spEl.value = ""; }
+  }
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg));
+}
+async function saveToVault(reqId, btnEl) {
+  if (!reqId) return;
+  if (btnEl) { btnEl.disabled = true; btnEl.textContent = "⏳ 编号入库中..."; }
+  try {
+    const r = await fetch("/api/save_to_vault", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({ req_id: reqId }) });
+    const d = await r.json();
+    if (d.ok) {
+      if (btnEl) btnEl.textContent = `✅ 已入库 ${d.asset_id || ""}`;
+      addMsg("sys", "", `💾 已自动编号归档 [${d.asset_id}] (${d.saved})，当前角色共有 ${d.idle_count} 条可流转资产！`);
+      if (document.getElementById("assetRegistryDetails").open) loadAssetRegistryPanel();
+    } else {
+      if (btnEl) { btnEl.disabled = false; btnEl.textContent = "💾 收入编号金库"; }
+      addMsg("sys", "", `⚠️ 入库失败: ${d.error || "未知错误"}`);
+    }
+  } catch (e) {
+    if (btnEl) { btnEl.disabled = false; btnEl.textContent = "💾 收入编号金库"; }
+  }
+}
+function sendActionCmd(text) {
+  const user = document.getElementById("nickInput").value.trim() || "小宇";
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "danmaku", user, text, mode }));
+}
+let vipModeOn = false, savedNormalNick = "小宇";
+function toggleVipMode() {
+  const inp = document.getElementById("nickInput"), btn = document.getElementById("vipToggleBtn");
+  vipModeOn = !vipModeOn;
+  if (vipModeOn) {
+    if (inp.value.trim() && inp.value.trim() !== "神秘人") savedNormalNick = inp.value.trim();
+    inp.value = "神秘人";
+    btn.style.background = "linear-gradient(135deg,#f59e0b,#ec4899)";
+    btn.style.color = "#fff"; btn.style.borderColor = "#fbbf24"; btn.textContent = "👑 神秘人:开";
+    addMsg("sys", "", "👑 已开启【P1 神秘人金手指】：无视公域 60 秒节流，任意动作/表情指令 100% 强制执行！");
+  } else {
+    inp.value = savedNormalNick || "小宇";
+    btn.style.background = ""; btn.style.color = ""; btn.style.borderColor = ""; btn.textContent = "👑 神秘人";
+  }
+}
+function sendGift(gift) {
+  const user = document.getElementById("nickInput").value.trim() || "小宇";
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "gift", user, gift, mode }));
+}
+
+// V5.5 Asset Registry Viewer & Inline (V, A) Editor
+async function loadAssetRegistryPanel() {
+  try {
+    const d = await (await fetch(`/api/assets?role_id=${encodeURIComponent(activeRoleId)}`)).json();
+    registryCache = d.assets || [];
+    document.getElementById("assetRegSummary").textContent = `🗂️ V5.5 资产编号库 & 姿态流转字段表（共 ${registryCache.length} 条编号资产）`;
+    renderAssetRegistryTable();
+  } catch (e) {}
+}
+function renderAssetRegistryTable() {
+  const grp = document.getElementById("assetGroupFilter").value;
+  const q = (document.getElementById("assetSearchInput").value || "").trim().toLowerCase();
+  const list = registryCache.filter(a => {
+    if (grp !== "ALL" && a.plate_group !== grp) return false;
+    if (q && !`${a.asset_id} ${a.title_zh} ${a.start_pose} ${a.end_pose} ${a.expr_state} ${a.trigger_intent}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  const tbody = document.getElementById("assetTableBody");
+  tbody.innerHTML = list.map(a => `
+    <tr>
+      <td><span class="asset-id-code">${escapeHtml(a.asset_id)}</span><div style="color:#64748b;font-size:10px;">${escapeHtml(a.plate_group)}</div></td>
+      <td>${escapeHtml(a.title_zh)}<div style="color:#94a3b8;font-size:10px;">${escapeHtml(a.expr_label || a.expr_state)}</div></td>
+      <td><span class="pose-pill">${escapeHtml((a.start_pose||"").replace("P_",""))} → ${escapeHtml((a.end_pose||"").replace("P_",""))}</span></td>
+      <td style="white-space:nowrap;">
+        V:<input class="va-in" id="va_v_${escapeHtml(a.asset_id)}" type="number" step="0.05" min="-1" max="1" value="${a.valence}" />
+        A:<input class="va-in" id="va_a_${escapeHtml(a.asset_id)}" type="number" step="0.05" min="-1" max="1" value="${a.arousal}" />
+      </td>
+      <td>${Number(a.duration_s||0).toFixed(1)}s ${a.has_audio ? "🔊" : "🔇"}</td>
+      <td style="white-space:nowrap;">
+        <button class="mini-btn" style="padding:2px 6px;font-size:11px;" onclick="previewAssetById('${escapeHtml(a.asset_id)}')">▶️</button>
+        <button class="mini-btn" style="padding:2px 6px;font-size:11px;" onclick="saveAssetVA('${escapeHtml(a.asset_id)}', this)">💾</button>
+      </td>
+    </tr>
+  `).join("") || `<tr><td colspan="6" style="color:var(--muted);text-align:center;padding:12px;">暂无匹配编号资产</td></tr>`;
+}
+function previewAssetById(aid) {
+  const c = idleClips.find(x => (x.asset_id || x.id) === aid);
+  if (!c) return;
+  const kind = c.plate_group === "PREBAKED_FAQ" ? "instant_faq" : (c.plate_group === "PREBAKED_STORY" ? "story_read" : (c.plate_group === "TRANSITION" ? "transition" : "idle"));
+  enqueueWithPoseBridge([assetToClip(c, kind)], true);
+  addMsg("sys", "", `▶️ 手动试播编号资产 [${aid}] ${c.title_zh} (${c.start_pose} → ${c.end_pose})`);
+}
+async function saveAssetVA(aid, btn) {
+  const v = Number(document.getElementById(`va_v_${aid}`)?.value || 0);
+  const a = Number(document.getElementById(`va_a_${aid}`)?.value || 0);
+  if (btn) btn.textContent = "⏳";
+  try {
+    const r = await fetch("/api/assets/update", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({ asset_id: aid, valence: v, arousal: a }) });
+    const d = await r.json();
+    if (d.ok) {
+      if (btn) btn.textContent = "✅";
+      setTimeout(() => { if (btn) btn.textContent = "💾"; }, 1200);
+      addMsg("sys", "", `💾 已更新 [${aid}] 情绪坐标 V=${v.toFixed(2)}, A=${a.toFixed(2)}`);
+    }
+  } catch (e) { if (btn) btn.textContent = "💾"; }
+}
+
+async function loadMemoryPanel() {
+  try {
+    const d = await (await fetch("/api/memory")).json();
+    if (d.display_name) document.getElementById("memSummaryTitle").textContent = `🧠 【${d.display_name}】独立灵魂档案 & 观众长期记忆库`;
+    if (d.lore) document.getElementById("loreInput").value = d.lore;
+    const box = document.getElementById("memList");
+    if (!d.viewers || !d.viewers.length) { box.innerHTML = `<div style="color:var(--muted);">【${escapeHtml(d.display_name || activeDisplayName)}】暂无专属记忆记录～</div>`; return; }
+    box.innerHTML = d.viewers.map(v => {
+      const fHtml = (v.facts || []).map(f => `<span class="dtag">${escapeHtml(f.text)} <a href="javascript:void(0)" onclick="delFact(${f.id})" style="color:#ff8fa3;text-decoration:none;margin-left:3px;">×</a></span>`).join(" ");
+      return `<div style="padding:6px 8px;border-radius:8px;background:rgba(255,255,255,0.04);border:1px solid var(--border);"><div style="display:flex;justify-content:space-between;"><strong>@${escapeHtml(v.user)} <span style="color:#a78bfa;font-weight:400;">[${escapeHtml(v.tier_label||"访客")}]</span></strong><span style="color:#ff8fa3;">💖 ${v.intimacy} · 互动 ${v.visits} 次</span></div>${fHtml ? `<div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap;">${fHtml}</div>` : ""}</div>`;
+    }).join("");
+  } catch (e) {}
+}
+async function saveLore() {
+  const lore = document.getElementById("loreInput").value.trim(); if (!lore) return;
+  await fetch("/api/lore", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({ lore }) });
+  addMsg("sys", "", `💾 已保存【${activeDisplayName}】独立灵魂设定！`);
+}
+async function delFact(fid) { await fetch(`/api/memory/fact/${fid}`, { method: "DELETE" }); loadMemoryPanel(); }
+
+function renderRoleDropdown(roles, activeId) {
+  if (!roles || !roles.length) return;
+  const sel = document.getElementById("roleSelect");
+  sel.innerHTML = roles.map(r => `<option value="${escapeHtml(r.role_id)}" ${r.role_id === activeId ? "selected" : ""}>🎭 ${escapeHtml(r.label)} (${r.idle_count}条${r.has_story_tree ? "·📖双姿态" : ""})</option>`).join("");
+}
+
+async function switchRoleUI() {
+  const rid = document.getElementById("roleSelect").value;
+  if (!rid) return;
+  addMsg("sys", "", `🎭 正在切换主角至 ${rid}...`);
+  const r = await fetch("/api/switch_role", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({ role_id: rid }) });
+  const d = await r.json();
+  if (d.ok) addMsg("sys", "", `✅ 已热切至【${d.display_name}】${d.role_label}（${d.idle_count} 条编号资产已装载）！`);
+}
+
+function connectWS() {
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  ws = new WebSocket(`${proto}://${location.host}/ws`);
+  ws.onopen = () => { const p = document.getElementById("wsPill"); p.textContent = "已连上 V5.5 直播台"; p.className = "pill ok"; };
+  ws.onclose = () => { const p = document.getElementById("wsPill"); p.textContent = "重连中..."; p.className = "pill busy"; setTimeout(connectWS, 2000); };
+  ws.onmessage = (ev) => {
+    const d = JSON.parse(ev.data);
+    if (d.type === "init" || d.type === "graph_ready") {
+      if (d.role_id) activeRoleId = d.role_id;
+      if (d.roles) renderRoleDropdown(d.roles, d.role_id);
+      if (d.display_name) activeDisplayName = d.display_name;
+      if (d.role_label) document.getElementById("hostNameBadge").textContent = d.role_label;
+      if (d.gpu_name) {
+        hasSparkSm120 = !!d.has_spark_sm120;
+        const gp = document.getElementById("gpuPill");
+        gp.textContent = `🖥️ ${d.gpu_name.replace("NVIDIA ", "")}${d.has_spark_sm120 ? " · SM120⚡" : ""}`;
+      }
+      if (typeof d.indextts_ready === "boolean") {
+        const tp = document.getElementById("ttsPill");
+        tp.textContent = d.indextts_ready ? "🎙️ IndexTTS-2 就绪" : "💎 H3 原生声";
+        tp.className = d.indextts_ready ? "pill ok" : "pill gold";
+      }
+      if (d.llm_label) { const lp = document.getElementById("llmPill"); lp.textContent = d.llm_label; lp.className = "pill ok"; }
+      if (d.measured_net_rtf) measuredRtf = d.measured_net_rtf;
+      if (d.config) {
+        const qVal = `${d.config.steps || 2}|${d.config.width || 512}x${d.config.height || 640}`;
+        const qSel = document.getElementById("qualSelect");
+        if ([...qSel.options].some(o => o.value === qVal)) qSel.value = qVal;
+        document.getElementById("resBadge").textContent = `${d.config.width}×${d.config.height}·${d.config.steps}S`;
+        if (typeof d.config.restraint_mode === "boolean") {
+          document.getElementById("restraintChk").checked = d.config.restraint_mode;
+        }
+        if (typeof d.config.broadcast_show_mode === "boolean") {
+          broadcastShowMode = d.config.broadcast_show_mode;
+          const bchk = document.getElementById("broadcastShowChk");
+          if (bchk) bchk.checked = broadcastShowMode;
+        }
+      }
+      idleClips = (d.idle_clips || []).map(c => ({ ...c, blobUrl: staticBlobs.get(c.url) || null }));
+      if (d.va_state) {
+        targetMacroState = d.va_state.macro_state || (hasStoryTree() ? "READ_STORY" : "CHAT_READY");
+        currentPose = d.va_state.current_pose || (targetMacroState === "READ_STORY" ? "P_STORY_READ" : "P_DESK_FRONT");
+        updateVAUI(d.va_state);
+      } else {
+        targetMacroState = hasStoryTree() ? "READ_STORY" : "CHAT_READY";
+        currentPose = targetMacroState === "READ_STORY" ? "P_STORY_READ" : "P_DESK_FRONT";
+        updateVAUI(null);
+      }
+      if (d.type === "graph_ready") { currentClip = null; preloadedClip = null; streamQueue = []; stagedByReq.clear(); resetStreamHoldState(); lastPinnedReqId = ""; }
+      if (idleClips.length > 0) prefetchIdleBlobs();
+      if (d.type === "init") {
+        addMsg("sys", "", `🌸 V5.5 上线！【${activeDisplayName}】姿态流转树 (${idleClips.length}条编号资产) × 连续(V,A)情绪场 × 三层调度台已全部就位！`);
+      }
+      if (document.getElementById("assetRegistryDetails").open) loadAssetRegistryPanel();
+    } else if (d.type === "va_state") {
+      updateVAUI(d.va_state, d.public_cooldown_rem_s ?? 0);
+    } else if (d.type === "attention_shift") {
+      targetMacroState = d.target_macro_state || targetMacroState;
+      updateVAUI(d.va_state);
+      const wantPose = (targetMacroState === "READ_STORY" && hasStoryTree()) ? "P_STORY_READ" : "P_DESK_FRONT";
+      // Zero-Jump Pose-Locked Transition: let active clip finish cleanly to end_pose, then bridge!
+      queuePoseTransition(wantPose);
+      addMsg("sys", "", targetMacroState === "READ_STORY" ? "📖 姿态流转：温柔翻开书本，切入【READ_STORY 伴读主线】" : "💬 姿态流转：轻放书本抬眼看镜头，切入【CHAT_READY 聊天态】");
+    } else if (d.type === "config_sync" && d.config) {
+      if (typeof d.config.broadcast_show_mode === "boolean") {
+        broadcastShowMode = d.config.broadcast_show_mode;
+        const bchk = document.getElementById("broadcastShowChk");
+        if (bchk) bchk.checked = broadcastShowMode;
+      }
+      if (d.va_state) updateVAUI(d.va_state);
+    } else if (d.type === "special_event") {
+      if (d.va_state) updateVAUI(d.va_state);
+      playSpecialEvent(d.event || "cat_visit");
+    } else if (d.type === "restraint_notice") {
+      addMsg("sys", "", `🌿 公域克制节流中（@${d.user} 弹幕已入候选池，剩余约 ${d.cooldown_rem_s}s；👑神秘人 / 🎁礼物 / ⚡预烤FAQ 可零等待直通）`);
+    } else if (d.type === "danmaku_ack") {
+      if (d.is_gift) { addMsg("gift", d.user, `送出了 ${d.text}`); flashGift(`🎁 ${d.user} 送出 ${d.text}！`); }
+      else addMsg("user", d.user, d.text);
+    } else if (d.type === "instant_asset_cue") {
+      targetMacroState = "CHAT_READY";
+      if (d.va_state) updateVAUI(d.va_state);
+      const a = d.asset;
+      const localMatch = idleClips.find(x => (x.asset_id || x.id) === a.asset_id) || a;
+      const intentMap = { faq_welcome: "welcome_cue", faq_sleep: "comfort_cue", faq_gift: "gift_cue" };
+      const brIntent = intentMap[a.trigger_intent] || "danmaku_cue";
+      fetchToBlobUrl(localMatch.url, true).then(bUrl => {
+        localMatch.blobUrl = bUrl;
+        const clip = assetToClip(localMatch, "instant_faq", { reqId: d.req_id, user: d.reply_to_user, text: d.reply_to_text });
+        clip.speech = d.speech || clip.speech;
+        clip.chunk_speech = clip.speech;
+        enqueueWithPoseBridge([clip], true, brIntent);
+      });
+      addMsg("faq", `${activeDisplayName} · ⚡0秒预烤FAQ`, d.speech || a.title_zh, [`编号: ${a.asset_id}`, "0 GPU 算力", `姿态: ${a.start_pose}`]);
+    } else if (d.type === "listen_cue") {
+      targetMacroState = "CHAT_READY";
+      listeningCue = { reqId: d.req_id, user: d.user, text: d.text, isGift: !!d.is_gift };
+      const brIntent = d.is_gift ? "gift_cue" : (d.tier === "P2_NEWCOMER" ? "welcome_cue" : "danmaku_cue");
+      // Zero-Jump Pose-Locked Listen Cue: queue ONE emotion-matched bridge at exact pose boundary (no mid-clip cut!)
+      if (getEffectiveTailPose() === "P_STORY_READ") {
+        queuePoseTransition("P_DESK_FRONT", brIntent);
+      } else if (preloadedClip && preloadedClip.kind === "idle" && !activeStreamReqId) {
+        preloadedClip = null;
+        preloadNext();
+      }
+    } else if (d.type === "status") {
+      const sp = document.getElementById("genStatusPill");
+      sp.textContent = d.text; sp.className = d.busy ? "pill busy" : "pill ok";
+      if (d.llm_label) document.getElementById("llmPill").textContent = d.llm_label;
+      if (d.va_state) updateVAUI(d.va_state);
+      if (typeof d.indextts_ready === "boolean") {
+        const tp = document.getElementById("ttsPill");
+        tp.textContent = d.indextts_ready ? "🎙️ IndexTTS-2 就绪" : "💎 H3 原生声";
+        tp.className = d.indextts_ready ? "pill ok" : "pill gold";
+      }
+    } else if (d.type === "director_plan") {
+      if (d.va_state) updateVAUI(d.va_state);
+      const tags = [`层级: ${d.tier || "LIVE"}`, `情绪: ${d.emotion || d.mood}`, `神态: ${d.expression_cn || ""}`];
+      if (d.camera_mode && d.camera_mode !== "fixed_desk") tags.push(`📷 景别: ${d.camera_mode}`);
+      if (d.is_action && d.action_prompt) tags.push(`🎬 H3指令: ${d.action_prompt.slice(0, 80)}${d.action_prompt.length > 80 ? "..." : ""}`);
+      if (d.fact) tags.push(`🧠 记住: ${d.fact}`);
+      addMsg("host", `${d.display_name || activeDisplayName}`, d.speech || `🎬 [P0导演直拍画面] ${d.reply_to_text || ""}`, tags, d.req_id || "");
+    } else if (d.type === "director_ready") {
+      targetMacroState = "CHAT_READY";
+      if (d.va_state) updateVAUI(d.va_state);
+      const chunks = d.chunks || [];
+      if (chunks.length) {
+        Promise.all(chunks.map(c => fetchToBlobUrl(c.url, false).then(blobUrl => ({
+          url: blobUrl, kind: "stream", tier: "P0_DIRECTOR", req_id: c.req_id,
+          chunk_idx: c.chunk_idx, total_chunks: c.total_chunks, is_final: c.is_final,
+          voice_engine: c.voice_engine, speech: c.speech, chunk_speech: c.chunk_speech || c.speech,
+          emotion: c.emotion, steps: c.steps || 2, duration_s: c.duration_s || 5.17,
+          reply_to_user: c.reply_to_user || "🎬 导演台", reply_to_text: c.reply_to_text || "",
+          net_rtf: c.net_rtf, resolution: c.resolution,
+          start_pose: c.start_pose || "P_DESK_FRONT", end_pose: c.end_pose || "P_DESK_FRONT",
+        })))).then(readyClips => {
+          readyClips.sort((a, b) => a.chunk_idx - b.chunk_idx);
+          enqueueWithPoseBridge(readyClips, true);
+          addMsg("sys", "", `🎬 P0 导演直拍已渲染完毕（${readyClips.length} 滑窗），安全桥接切入舞台！`);
+        });
+      }
+    } else if (d.type === "stream_chunk") {
+      targetMacroState = "CHAT_READY";
+      measuredRtf = d.net_rtf || measuredRtf;
+      if (d.va_state) updateVAUI(d.va_state);
+      if (d.chunk_idx === 0) document.getElementById("mBrain").textContent = `${(d.llm_s||0).toFixed(2)}s / ${(d.tts_s||0).toFixed(2)}s`;
+      document.getElementById("mGen").textContent = `${(d.gen_s||0).toFixed(2)}s (窗${d.chunk_idx+1}/${d.total_chunks})`;
+      document.getElementById("mRtf").textContent = `${(d.net_rtf||0).toFixed(2)}x`;
+
+      fetchToBlobUrl(d.url, false).then(blobUrl => {
+        const clip = {
+          url: blobUrl, kind: "stream", tier: d.tier || "LIVE", req_id: d.req_id,
+          chunk_idx: d.chunk_idx, total_chunks: d.total_chunks, is_final: d.is_final,
+          voice_engine: d.voice_engine, speech: d.speech, chunk_speech: d.chunk_speech || d.speech,
+          emotion: d.emotion, steps: d.steps || 2, duration_s: d.duration_s || 5.17,
+          reply_to_user: d.reply_to_user || "", reply_to_text: d.reply_to_text || "",
+          net_rtf: d.net_rtf, resolution: d.resolution,
+          start_pose: d.start_pose || "P_DESK_FRONT", end_pose: d.end_pose || "P_DESK_FRONT",
+        };
+        if (listeningCue && listeningCue.reqId === clip.req_id) listeningCue = null;
+        stageStreamChunk(clip);
+      });
+    } else if (d.type === "stream_complete") {
+      if (d.req_id) handleStreamComplete(d.req_id);
+    } else if (d.type === "error") {
+      addMsg("sys", "", `⚠️ ${d.message}`);
+    }
+  };
+}
+
+renderQuickChips();
+connectWS();
+</script>
+</body>
+</html>

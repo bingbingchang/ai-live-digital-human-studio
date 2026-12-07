@@ -1,0 +1,36 @@
+# Python / OS
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+.DS_Store
+Thumbs.db
+
+# Large binary media / model weights / archives (store on local disk or Google Drive, never push to GitHub)
+*.mp4
+*.mov
+*.mkv
+*.wav
+*.mp3
+*.flac
+*.safetensors
+*.ckpt
+*.pth
+*.pt
+*.bin
+*.onnx
+*.zip
+*.tar.gz
+*.7z
+*.exe
+*.db
+*.db-wal
+*.db-shm
+
+# Secrets & local env
+.env
+.env.*
+*api_key*
+*secret*
+credentials*.json

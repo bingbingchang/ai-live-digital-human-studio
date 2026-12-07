@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>V5.5 · 纯净 OBS 直播舞台</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; background: #000; overflow: hidden; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  .stage { position: relative; width: 100vw; height: 100vh; display: flex; align-items: center; justify-content: center; background: #000; }
+  video { position: absolute; width: 100%; height: 100%; object-fit: contain; will-change: opacity; }
+  .pin { position: absolute; left: 24px; right: 24px; bottom: 84px; z-index: 12; text-align: center; pointer-events: none; opacity: 0; transition: opacity 0.25s; }
+  .pin.show { opacity: 1; }
+  .pin span { display: inline-block; background: linear-gradient(135deg, rgba(124,92,255,0.88), rgba(255,77,121,0.84)); color: #fff; padding: 6px 16px; border-radius: 999px; font-size: 16px; font-weight: 600; }
+  .subs { position: absolute; left: 24px; right: 24px; bottom: 26px; z-index: 10; text-align: center; pointer-events: none; }
+  .subs span { display: inline-block; background: rgba(0,0,0,0.70); color: #fff; padding: 8px 18px; border-radius: 12px; font-size: 20px; font-weight: 600; }
+  .subs span:empty { display: none; }
+</style>
+</head>
+<body>
+<div class="stage" onclick="unlock()">
+  <video id="vA" playsinline autoplay muted style="opacity:1; z-index:1;"></video>
+  <video id="vB" playsinline autoplay muted style="opacity:0; z-index:2;"></video>
+  <div class="pin" id="pinBox"><span id="pinTxt"></span></div>
+  <div class="subs" id="subsBox"><span id="subsTxt"></span></div>
+</div>
+<script>
+const IDLE_DISSOLVE_MS = 340, IDLE_PRE_TRIGGER_S = 0.36;
+const showSubs = new URLSearchParams(location.search).get("subs") === "1";
+document.getElementById("subsBox").style.display = showSubs ? "block" : "none";
+const vA = document.getElementById("vA"), vB = document.getElementById("vB");
+let act = vA, std = vB, idleClips = [], staticBlobs = new Map(), liveBlobs = [];
+let streamQ = [], cue = null, cur = null, pre = null, muted = false, busy = false;
+let lastId = "", lastFam = "", lastExpr = "neutral_calm", lastBrId = "", recentIds = [], lastTs = new Map();
+let vaState = { valence: 0.14, arousal: -0.22 }, currentPose = "P_STORY_READ", targetMacro = "READ_STORY";
+let storyIdx = 0, needBreather = false, measuredRtf = 0.85, broadcastShowOn = false, showIdx = 0, showBreather = false;
+const stagedByReq = new Map();
+let activeStreamReqId = null, holdingStreamReqId = null, holdWatchdog = null, lastPinnedReqId = "";
+let roomToneCtx = null, roomToneGain = null;
+vA.muted = false; vB.muted = false;
+vA.preservesPitch = true; vB.preservesPitch = true;
+
+function ensureRoomTone() {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!roomToneCtx) {
+      roomToneCtx = new AC();
+      const sr = roomToneCtx.sampleRate, len = sr * 4, buf = roomToneCtx.createBuffer(1, len, sr), data = buf.getChannelData(0);
+      let last = 0;
+      for (let i = 0; i < len; i++) { last = (last + 0.03 * (Math.random() * 2 - 1)) / 1.03; data[i] = last * 1.8; }
+      const fade = Math.floor(sr * 0.1);
+      for (let i = 0; i < fade; i++) { const k = i / fade; data[i] = data[i] * k + data[len - fade + i] * (1 - k); }
+      const src = roomToneCtx.createBufferSource(); src.buffer = buf; src.loop = true;
+      const filt = roomToneCtx.createBiquadFilter(); filt.type = "lowpass"; filt.frequency.value = 380;
+      roomToneGain = roomToneCtx.createGain(); roomToneGain.gain.value = 0;
+      src.connect(filt); filt.connect(roomToneGain); roomToneGain.connect(roomToneCtx.destination);
+      src.start();
+    }
+    if (roomToneCtx.state === "suspended") roomToneCtx.resume().catch(()=>{});
+    if (roomToneGain) roomToneGain.gain.setTargetAtTime(muted ? 0.0 : 0.005, roomToneCtx.currentTime, 0.15);
+  } catch (e) {}
+}
+function resetHold() {
+  activeStreamReqId = null; holdingStreamReqId = null;
+  if (holdWatchdog) { clearTimeout(holdWatchdog); holdWatchdog = null; }
+  try { vA.playbackRate = 1.0; vB.playbackRate = 1.0; } catch (e) {}
+}
+function updateLock(c) {
+  if (c && c.kind === "stream" && !c.is_final) {
+    activeStreamReqId = c.req_id || null; holdingStreamReqId = null;
+    if (holdWatchdog) { clearTimeout(holdWatchdog); holdWatchdog = null; }
+  } else resetHold();
+}
+function isReplaceable(c) { return !!(c && ["idle","story_idle","story_read","listen"].includes(c.kind)); }
+function hasStory() { return idleClips.some(c => c.macro_state === "READ_STORY" || c.start_pose === "P_STORY_READ"); }
+function unlock() { muted = false; vA.muted = false; vB.muted = false; ensureRoomTone(); if (act.paused && act.src) act.play().catch(()=>{}); }
+async function toBlob(url, isS = false) {
+  if (isS && staticBlobs.has(url)) return staticBlobs.get(url);
+  try {
+    const r = await fetch(url, { cache: "force-cache" }); if (!r.ok) return url;
+    const u = URL.createObjectURL(await r.blob());
+    if (isS) staticBlobs.set(url, u); else { liveBlobs.push(u); while (liveBlobs.length > 28) { try { URL.revokeObjectURL(liveBlobs.shift()); } catch(e){} } }
+    return u;
+  } catch (e) { return url; }
+}
+function toClip(c, kind = "idle", q = null) {
+  return {
+    id: c.asset_id || c.id, url: c.blobUrl || c.url, kind,
+    start_pose: c.start_pose || "P_DESK_FRONT", end_pose: c.end_pose || "P_DESK_FRONT",
+    speech: c.speech_text || "", req_id: q ? (q.reqId || "") : "", chunk_idx: -1,
+    reply_to_user: q ? (q.user || "") : "", reply_to_text: q ? (q.text || "") : "",
+  };
+}
+function pickBridge(fromP, toP, intent = "") {
+  if (fromP === toP) return null;
+  const bs = idleClips.filter(c => c.start_pose === fromP && c.end_pose === toP);
+  if (!bs.length) return null;
+  const rd = bs.filter(c => c.blobUrl);
+  let pool = rd.length ? rd : bs;
+  if (pool.length > 1 && lastBrId) { const fr = pool.filter(c => (c.asset_id||c.id) !== lastBrId); if (fr.length) pool = fr; }
+  const tv = Number(vaState.valence||0.14), ta = Number(vaState.arousal||-0.22);
+  const sc = pool.map(c => {
+    const d = Math.hypot((c.valence??0.2)-tv, (c.arousal??0)-ta);
+    const boost = (intent && c.trigger_intent === intent) ? 3.2 : 1.0;
+    return { c, w: ((c.weight||1)*boost)/(0.16+d*d+d*0.40) };
+  }).sort((a,b)=>b.w-a.w).slice(0, 4);
+  let r = Math.random() * sc.reduce((s,x)=>s+x.w, 0), picked = sc[0].c;
+  for (const x of sc) { r -= x.w; if (r <= 0) { picked = x.c; break; } }
+  lastBrId = picked.asset_id || picked.id;
+  return toClip(picked, "transition");
+}
+function tailPose() {
+  if (streamQ.length) return streamQ[streamQ.length - 1].end_pose || "P_DESK_FRONT";
+  if (pre) return pre.end_pose || currentPose;
+  return cur ? (cur.end_pose || currentPose) : currentPose;
+}
+function queuePoseBridge(wantP, intent = "") {
+  if (!wantP) return;
+  if (pre && isReplaceable(pre) && !activeStreamReqId) pre = null;
+  const tp = tailPose();
+  if (tp === wantP) { if (!pre && !activeStreamReqId) preload(); return; }
+  const b = pickBridge(tp, wantP, intent);
+  if (b) { streamQ.push(b); if (!pre && !activeStreamReqId) preload(); }
+}
+function enqueueBridge(arr, urgent = false, intent = "") {
+  if (!arr.length) return;
+  const isContChunk = (arr[0].kind === "stream" && arr[0].chunk_idx > 0);
+  if (!isContChunk && pre && isReplaceable(pre) && !activeStreamReqId) pre = null;
+  const tp = tailPose(), np = arr[0].start_pose || "P_DESK_FRONT", out = [];
+  if (!isContChunk && tp !== np) { const b = pickBridge(tp, np, intent); if (b) out.push(b); }
+  out.push(...arr); streamQ.push(...out);
+  const silentIdle = cur && (cur.kind === "idle" || cur.kind === "story_idle");
+  const nearAnchor = act && isFinite(act.duration) && act.duration > 0 && (act.currentTime <= 0.35 || (act.duration - act.currentTime) <= 0.85);
+  if (urgent && !activeStreamReqId && silentIdle && nearAnchor && !busy && cur.start_pose === (out[0].start_pose || "P_DESK_FRONT") && streamQ.length === out.length) {
+    swapNow(streamQ.shift());
+  } else if (!pre) preload();
+}
+function targetBufFor(c, tot) {
+  const n = Math.max(1, Number(tot || c.total_chunks || 1));
+  if (n <= 1) return 1;
+  const st = Number(c.steps || 2), rtf = Number(c.net_rtf || measuredRtf || 0.85), dur = Number(c.duration_s || 5.17);
+  if (st <= 2 && rtf <= 0.90 && dur >= 4.8) return 1;
+  if (st <= 2 && rtf <= 1.32) return Math.min(n, 2);
+  return n;
+}
+function flushStaged(reqId) {
+  const st = stagedByReq.get(reqId); if (!st) return;
+  if (!st.released) {
+    const c0 = st.chunks.get(0); if (!c0) return;
+    if (!st.targetBuf) st.targetBuf = targetBufFor(c0, st.totalChunks);
+    let cont = 0; while (st.chunks.has(cont)) cont++;
+    const hasFin = cont > 0 && !!st.chunks.get(cont - 1).is_final;
+    if (cont < st.targetBuf && !hasFin && !st.completed) return;
+    st.released = true;
+  }
+  const ready = [];
+  while (st.chunks.has(st.nextIdx)) { ready.push(st.chunks.get(st.nextIdx)); st.chunks.delete(st.nextIdx); st.nextIdx++; }
+  if (!ready.length) return;
+  if (ready[ready.length - 1].is_final || (st.completed && st.chunks.size === 0)) stagedByReq.delete(reqId);
+  if (holdingStreamReqId === reqId) {
+    if (holdWatchdog) { clearTimeout(holdWatchdog); holdWatchdog = null; }
+    holdingStreamReqId = null; try { act.playbackRate = 1.0; } catch(e){}
+    streamQ.unshift(...ready); pre = null;
+    const nxt = streamQ.shift();
+    if (nxt) { pre = nxt; std.src = nxt.url; std.muted = muted; std.oncanplay = () => { std.oncanplay = null; nextStep(true); }; std.load(); }
+    return;
+  }
+  enqueueBridge(ready, ready[0].chunk_idx === 0);
+  if (activeStreamReqId === reqId && !pre) preload();
+}
+function stageChunk(c) {
+  let st = stagedByReq.get(c.req_id);
+  if (!st) { st = { chunks: new Map(), nextIdx: 0, totalChunks: Math.max(1, c.total_chunks || 1), targetBuf: 0, released: false, completed: false }; stagedByReq.set(c.req_id, st); }
+  st.totalChunks = Math.max(st.totalChunks, c.total_chunks || 1);
+  if (c.chunk_idx >= st.nextIdx) st.chunks.set(c.chunk_idx, c);
+  flushStaged(c.req_id);
+}
+function onStreamComplete(reqId) {
+  const st = stagedByReq.get(reqId);
+  if (st) { st.completed = true; flushStaged(reqId); if (st.chunks.size === 0) stagedByReq.delete(reqId); }
+  const hasQ = streamQ.some(c => c.kind === "stream" && c.req_id === reqId);
+  const hasP = !!(pre && pre.kind === "stream" && pre.req_id === reqId);
+  if (activeStreamReqId === reqId && !hasQ && !hasP) {
+    const wasH = (holdingStreamReqId === reqId); resetHold();
+    if (wasH && !busy) nextStep(false); else if (!pre) preload();
+  }
+}
+function sortStories(sts) {
+  const rk = c => {
+    const ti = String(c.trigger_intent||"");
+    const m1 = ti.match(/^story_lotus_(\d+)/); if (m1) return 100 + Number(m1[1]);
+    const m2 = ti.match(/^story_ch(\d+)/); if (m2) return 200 + Number(m2[1]);
+    const m3 = ti.match(/^story_prince_(\d+)/); if (m3) return 300 + Number(m3[1]);
+    return 900;
+  };
+  return [...sts].sort((a,b)=>rk(a)-rk(b) || (a.asset_id||"").localeCompare(b.asset_id||""));
+}
+function pickStory() {
+  const rd = idleClips.filter(c => c.blobUrl), pool = rd.length ? rd : idleClips;
+  const sts = sortStories(pool.filter(c => c.plate_group === "PREBAKED_STORY"));
+  const ids = pool.filter(c => c.plate_group === "STORY_IDLE" || (c.start_pose === "P_STORY_READ" && c.end_pose === "P_STORY_READ" && !c.has_audio));
+  if (sts.length && !needBreather) { const p = sts[storyIdx++ % sts.length]; needBreather = ids.length > 0; return toClip(p, "story_read"); }
+  needBreather = false;
+  if (ids.length) { const cs = ids.filter(x => (x.asset_id||x.id) !== lastId); const p = (cs.length ? cs : ids)[Math.floor(Math.random() * (cs.length || ids.length))]; lastId = p.asset_id || p.id; return toClip(p, "story_idle"); }
+  return null;
+}
+function pickChat(listen = false) {
+  const rd = idleClips.filter(c => c.blobUrl);
+  const pool = (rd.length ? rd : idleClips).filter(c => (c.start_pose||"P_DESK_FRONT")==="P_DESK_FRONT" && (c.end_pose||"P_DESK_FRONT")==="P_DESK_FRONT" && !c.has_audio && c.plate_group !== "TRANSITION" && c.plate_group !== "STORY_IDLE" && c.plate_group !== "SPECIAL_EVENT" && c.plate_group !== "BROADCAST_SHOW");
+  if (!pool.length) return null;
+  if (broadcastShowOn && !listen && !cue) {
+    if (!showBreather) {
+      const shs = (rd.length ? rd : idleClips).filter(c => c.plate_group === "BROADCAST_SHOW").sort((a,b)=>(a.asset_id||"").localeCompare(b.asset_id||""));
+      if (shs.length) { showBreather = true; return toClip(shs[showIdx++ % shs.length], "broadcast_show"); }
+    } else { showBreather = false; }
+  }
+  const mem = p => { lastId = p.asset_id || p.id; lastFam = p.family; lastExpr = p.expr_state || "neutral_calm"; lastTs.set(lastId, Date.now()); recentIds.push(lastId); while (recentIds.length > Math.min(10, Math.max(4, Math.floor(pool.length*0.42)))) recentIds.shift(); };
+  if (listen) {
+    const isG = !!(cue && cue.isGift);
+    const ls = pool.filter(c => isG ? (c.expr_state === "surprised_wow" || c.family === "gift_heart") : (c.family === "lean_listen" || c.expr_state === "curious_focus"));
+    if (ls.length) { const p = ls[Math.floor(Math.random()*ls.length)]; mem(p); return toClip(p, "listen", cue); }
+  }
+  const now = Date.now();
+  let cs = pool.filter(c => { const aid = c.asset_id || c.id; return !recentIds.includes(aid) && c.family !== lastFam && !(lastExpr==="warm_smile" && c.expr_state==="warm_smile") && (!lastTs.has(aid) || now - lastTs.get(aid) >= (c.cooldown_s||18)*1000); });
+  if (!cs.length) cs = pool.filter(c => (c.asset_id||c.id) !== lastId);
+  if (!cs.length) cs = pool;
+  const tv = Number(vaState.valence||0.14), ta = Number(vaState.arousal||-0.22);
+  const sc = cs.map(c => { const d = Math.hypot((c.valence??0.1)-tv, (c.arousal??-0.15)-ta); return { c, w: (c.weight||1)/(0.18+d*d+d*0.45) }; }).sort((a,b)=>b.w-a.w).slice(0, 8);
+  let r = Math.random() * sc.reduce((s,x)=>s+x.w, 0), picked = sc[0].c;
+  for (const x of sc) { r -= x.w; if (r <= 0) { picked = x.c; break; } }
+  mem(picked); return toClip(picked, "idle");
+}
+function pick() {
+  if (activeStreamReqId) {
+    const idx = streamQ.findIndex(c => c.kind === "stream" && c.req_id === activeStreamReqId);
+    return idx >= 0 ? streamQ.splice(idx, 1)[0] : null;
+  }
+  if (streamQ.length) return streamQ.shift();
+  const wantP = (targetMacro === "READ_STORY" && hasStory() && !cue) ? "P_STORY_READ" : "P_DESK_FRONT";
+  if (currentPose !== wantP) { const b = pickBridge(currentPose, wantP); if (b) return b; }
+  return wantP === "P_STORY_READ" ? (pickStory() || pickChat(false)) : pickChat(!!cue);
+}
+function isCont(a, b) { return !!(a && b && a.kind === "stream" && b.kind === "stream" && a.req_id && a.req_id === b.req_id && b.chunk_idx > a.chunk_idx); }
+function preload() { if (pre) return; const n = pick(); if (!n) return; pre = n; std.style.transition = "none"; std.style.opacity = "0"; std.style.zIndex = "2"; std.src = n.url; std.muted = muted; std.volume = 0; std.load(); }
+function setMeta(c) {
+  document.getElementById("subsTxt").textContent = c.chunk_speech || c.speech || "";
+  const pb = document.getElementById("pinBox");
+  if (showSubs && c.reply_to_text) {
+    if (!(c.kind === "stream" && c.req_id && c.req_id === lastPinnedReqId && pb.classList.contains("show"))) {
+      lastPinnedReqId = c.req_id || "";
+      document.getElementById("pinTxt").textContent = `${c.kind === "listen" ? "👀 倾听" : (c.kind === "instant_faq" ? "⚡ 0秒回应" : "🎯 回应")} @${c.reply_to_user || "观众"}：「${c.reply_to_text}」`;
+      pb.classList.add("show");
+    }
+  } else { lastPinnedReqId = ""; pb.classList.remove("show"); }
+}
+function playFirst(c) { cur = c; currentPose = c.end_pose || currentPose; updateLock(c); act.style.zIndex = "1"; act.style.opacity = "1"; act.src = c.url; act.volume = 1; act.playbackRate = 1.0; act.load(); act.play().then(()=>{ if (!muted) ensureRoomTone(); }).catch(()=>{ muted = true; act.muted = true; act.play().catch(()=>{}); }); setMeta(c); pre = null; preload(); }
+function swapNow(c) { if (!c || busy) return; pre = c; std.src = c.url; std.muted = muted; std.oncanplaythrough = () => { std.oncanplaythrough = null; nextStep(false); }; std.load(); }
+async function nextStep(hardOverride = null) {
+  if (busy) return;
+  if (!pre) {
+    const n = pick();
+    if (!n) { if (activeStreamReqId) return; if (cur) { act.currentTime = 0; act.play().catch(()=>{}); } return; }
+    pre = n; std.src = n.url; std.load();
+  }
+  const n = pre; pre = null;
+  const hard = hardOverride !== null ? hardOverride : isCont(cur, n);
+  busy = true; const out = act, inc = std;
+  if (hard) {
+    inc.style.transition = "none"; inc.style.zIndex = "3"; inc.style.opacity = "1"; inc.muted = muted; inc.volume = 1; inc.playbackRate = 1.0; inc.currentTime = 0;
+    try { await inc.play(); } catch(e){}
+    try { out.pause(); out.volume = 0; out.playbackRate = 1.0; } catch(e){}
+    out.style.transition = "none"; out.style.zIndex = "1"; out.style.opacity = "0"; inc.style.zIndex = "1";
+    act = inc; std = out; cur = n; currentPose = n.end_pose || currentPose; updateLock(n); setMeta(n); busy = false; preload();
+  } else {
+    out.style.transition = "none"; out.style.zIndex = "1"; out.style.opacity = "1";
+    inc.style.transition = "none"; inc.style.zIndex = "2"; inc.style.opacity = "0"; inc.muted = muted; inc.volume = 0; inc.playbackRate = 1.0; inc.currentTime = 0;
+    try { await inc.play(); } catch(e){}
+    void inc.offsetWidth; inc.style.transition = `opacity ${IDLE_DISSOLVE_MS}ms cubic-bezier(0.4,0,0.2,1)`; inc.style.opacity = "1";
+    cur = n; currentPose = n.end_pose || currentPose; updateLock(n); setMeta(n);
+    setTimeout(() => {
+      inc.style.transition = "none"; inc.style.zIndex = "1"; inc.style.opacity = "1"; inc.volume = 1;
+      out.style.transition = "none"; out.style.zIndex = "2"; out.style.opacity = "0";
+      try { out.pause(); out.volume = 0; out.playbackRate = 1.0; } catch(e){}
+      act = inc; std = out; busy = false; preload();
+    }, IDLE_DISSOLVE_MS + 30);
+  }
+}
+[vA, vB].forEach(el => {
+  el.addEventListener("timeupdate", () => {
+    if (el !== act || busy || !el.duration || !isFinite(el.duration)) return;
+    const rem = el.duration - el.currentTime;
+    if (activeStreamReqId && !pre) preload();
+    if (isCont(cur, pre)) {
+      if (el.playbackRate !== 1.0) el.playbackRate = 1.0;
+      if (rem <= 0.04 && std.readyState >= 2) nextStep(true);
+    } else if (activeStreamReqId && !pre) {
+      if (rem <= 0.55 && el.playbackRate > 0.85) el.playbackRate = 0.82;
+    } else {
+      if (el.playbackRate !== 1.0) el.playbackRate = 1.0;
+      if (rem <= IDLE_PRE_TRIGGER_S && pre && std.readyState >= 2) nextStep(false);
+    }
+  });
+  el.addEventListener("ended", () => {
+    if (el !== act || busy) return;
+    if (activeStreamReqId) {
+      if (!pre) preload();
+      if (isCont(cur, pre)) { nextStep(true); return; }
+      holdingStreamReqId = activeStreamReqId;
+      if (holdWatchdog) clearTimeout(holdWatchdog);
+      holdWatchdog = setTimeout(() => { if (holdingStreamReqId) { resetHold(); if (!busy) nextStep(false); } }, 6500);
+      return;
+    }
+    nextStep();
+  });
+});
+function connect() {
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  const ws = new WebSocket(`${proto}://${location.host}/ws`);
+  ws.onclose = () => setTimeout(connect, 2000);
+  ws.onmessage = (ev) => {
+    const d = JSON.parse(ev.data);
+    if (d.type === "init" || d.type === "graph_ready") {
+      if (d.measured_net_rtf) measuredRtf = d.measured_net_rtf;
+      idleClips = (d.idle_clips || []).map(c => ({ ...c, blobUrl: staticBlobs.get(c.url) || null }));
+      if (d.va_state) { vaState = d.va_state; targetMacro = d.va_state.macro_state || (hasStory() ? "READ_STORY" : "CHAT_READY"); currentPose = d.va_state.current_pose || (targetMacro === "READ_STORY" ? "P_STORY_READ" : "P_DESK_FRONT"); }
+      if (d.type === "graph_ready") { cur = null; pre = null; streamQ = []; stagedByReq.clear(); resetHold(); lastPinnedReqId = ""; }
+      idleClips.forEach(c => toBlob(c.url, true).then(u => { c.blobUrl = u; if (!cur) { const f = pick(); if (f) playFirst(f); } }));
+    } else if (d.type === "va_state" && d.va_state) {
+      vaState = d.va_state;
+    } else if (d.type === "config_sync" && d.config) {
+      broadcastShowOn = !!d.config.broadcast_show_mode;
+      if (broadcastShowOn) { targetMacro = "CHAT_READY"; showBreather = false; }
+    } else if (d.type === "special_event") {
+      targetMacro = "CHAT_READY"; if (d.va_state) vaState = d.va_state;
+      const evMap = {
+        cat_visit: ["M01-EV-CAT-001","M01-EV-CAT-005","M01-EV-CAT-002","M01-EV-CAT-003","M01-EV-CAT-004"],
+        tea_break: ["M01-EV-TEA-001","M01-EV-TEA-002","M01-EV-TEA-003","M01-EV-TEA-004"],
+        journal_note: ["M01-EV-JRN-001","M01-EV-JRN-002","M01-EV-JRN-003","M01-EV-JRN-004"],
+        music_sway: ["M01-EV-MUS-001","M01-EV-MUS-002","M01-EV-MUS-003","M01-EV-MUS-004"],
+      };
+      const ord = evMap[d.event] || evMap.cat_visit;
+      const fs = ord.map(id => idleClips.find(x => (x.asset_id||x.id) === id)).filter(Boolean);
+      if (fs.length) Promise.all(fs.map(async c => { if (!c.blobUrl) c.blobUrl = await toBlob(c.url, true); return toClip(c, "special_event"); })).then(arr => enqueueBridge(arr, true, "gift_cue"));
+    } else if (d.type === "attention_shift") {
+      targetMacro = d.target_macro_state || targetMacro;
+      if (d.va_state) vaState = d.va_state;
+      const wp = (targetMacro === "READ_STORY" && hasStory()) ? "P_STORY_READ" : "P_DESK_FRONT";
+      queuePoseBridge(wp);
+    } else if (d.type === "instant_asset_cue") {
+      targetMacro = "CHAT_READY"; if (d.va_state) vaState = d.va_state;
+      const a = d.asset; const m = idleClips.find(x => (x.asset_id||x.id) === a.asset_id) || a;
+      const im = { faq_welcome: "welcome_cue", faq_sleep: "comfort_cue", faq_gift: "gift_cue" };
+      toBlob(m.url, true).then(u => { m.blobUrl = u; const c = toClip(m, "instant_faq", { reqId: d.req_id, user: d.reply_to_user, text: d.reply_to_text }); c.speech = d.speech || c.speech; c.chunk_speech = c.speech; enqueueBridge([c], true, im[a.trigger_intent] || "danmaku_cue"); });
+    } else if (d.type === "listen_cue") {
+      targetMacro = "CHAT_READY"; cue = { reqId: d.req_id, user: d.user, text: d.text, isGift: !!d.is_gift };
+      const bi = d.is_gift ? "gift_cue" : (d.tier === "P2_NEWCOMER" ? "welcome_cue" : "danmaku_cue");
+      if (tailPose() === "P_STORY_READ") queuePoseBridge("P_DESK_FRONT", bi);
+      else if (pre && pre.kind === "idle" && !activeStreamReqId) { pre = null; preload(); }
+    } else if (d.type === "director_ready") {
+      targetMacro = "CHAT_READY"; if (d.va_state) vaState = d.va_state;
+      Promise.all((d.chunks || []).map(c => toBlob(c.url, false).then(u => ({ url: u, kind: "stream", req_id: c.req_id, chunk_idx: c.chunk_idx, total_chunks: c.total_chunks, is_final: c.is_final, speech: c.speech, chunk_speech: c.chunk_speech || c.speech, steps: c.steps || 2, duration_s: c.duration_s || 5.17, net_rtf: c.net_rtf, reply_to_user: c.reply_to_user, reply_to_text: c.reply_to_text, start_pose: c.start_pose || "P_DESK_FRONT", end_pose: c.end_pose || "P_DESK_FRONT" })))).then(arr => { arr.sort((a,b)=>a.chunk_idx-b.chunk_idx); enqueueBridge(arr, true); });
+    } else if (d.type === "stream_chunk") {
+      targetMacro = "CHAT_READY"; measuredRtf = d.net_rtf || measuredRtf; if (d.va_state) vaState = d.va_state;
+      toBlob(d.url, false).then(u => {
+        const c = { url: u, kind: "stream", req_id: d.req_id, chunk_idx: d.chunk_idx, total_chunks: d.total_chunks, is_final: d.is_final, speech: d.speech, chunk_speech: d.chunk_speech || d.speech, steps: d.steps || 2, duration_s: d.duration_s || 5.17, net_rtf: d.net_rtf, reply_to_user: d.reply_to_user, reply_to_text: d.reply_to_text, start_pose: d.start_pose || "P_DESK_FRONT", end_pose: d.end_pose || "P_DESK_FRONT" };
+        if (cue && cue.reqId === c.req_id) cue = null;
+        stageChunk(c);
+      });
+    } else if (d.type === "stream_complete") {
+      if (d.req_id) onStreamComplete(d.req_id);
+    }
+  };
+}
+connect();
+</script>
+</body>
+</html>
